@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-bold text-3xl text-gray-900 dark:text-gray-100 leading-tight">
-            {{ __('Dashboard Overview') }} 
+            Dashboard Overview
         </h2>
     </x-slot>
 
@@ -62,7 +62,7 @@
             <div class="p-8 text-gray-900 dark:text-gray-100">
                 <h3 class="text-xl font-semibold mb-4 border-b pb-2 border-gray-200 dark:border-gray-700">Welcome Back!</h3>
                 <p class="text-gray-700 dark:text-gray-300 leading-relaxed">
-                    {{ __("You're successfully logged in to your Modern SaaS dashboard.") }} Use the navigation above to explore different features. 
+                    You're successfully logged in to your Modern SaaS dashboard. Use the navigation above to explore different features. 
                     <br><br>
                     This main content area is perfect for charts, tables, or a quick-start guide for new users.
                 </p>
