@@ -4,8 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Categorie extends Model
+class Categories extends Model
 {
+    protected $primaryKey = 'category_id';
     protected $fillable = [
         'category_name',
         'type',

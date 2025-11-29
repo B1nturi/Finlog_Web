@@ -1,8 +1,9 @@
 <?php
 
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AccountController;
 
 Route::get('/', function () {
     return view('auth.login');
@@ -13,9 +14,10 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::resource('accounts', AccountController::class);
+    Route::resource('accounts', AccountController::class)->except(['create', 'edit']);
+    Route::resource('categories', CategoriesController::class)->except(['create', 'edit']);
 });
-    
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

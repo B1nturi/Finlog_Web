@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Categories;
+use Illuminate\Validation\Rule;
+
+class CategoriesController extends Controller
+{
+    /**
+     * Display a listing of the categories.
+     */
+    public function index()
+    {
+        // Fetch categories, usually common to the system or per user?
+        // Assuming categories are global based on your schema (no user_id), 
+        // but often they are distinct. I will just fetch all for now.
+        $categories = Categories::orderBy('created_at', 'desc')->paginate(10);
+
+        return view('categories.index', compact('categories'));
+    }
+
+    /**
+     * Store a newly created category in storage.
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'category_name' => 'required|string|max:255|unique:categories,category_name',
+            'type' => 'required|in:income,expense',
+        ]);
+
+        Categories::create([
+            'category_name' => $request->category_name,
+            'type' => $request->type,
+        ]);
+
+        return redirect()->route('categories.index')
+            ->with('status', 'Category created successfully!');
+    }
+
+    /**
+     * Update the specified category in storage.
+     */
+    public function update(Request $request, Categories $category)
+    {
+        $request->validate([
+            'category_name' => [
+                'required', 
+                'string', 
+                'max:255', 
+                // Ignore current category ID for unique check using custom primary key
+                Rule::unique('categories', 'category_name')->ignore($category->category_id, 'category_id')
+            ],
+            'type' => 'required|in:income,expense',
+        ]);
+
+        $category->update($request->only('category_name', 'type'));
+
+        return redirect()->route('categories.index')
+            ->with('status', 'Category updated successfully!');
+    }
+
+    /**
+     * Remove the specified category from storage.
+     */
+    public function destroy(Categories $category)
+    {
+        $category->delete();
+
+        return redirect()->route('categories.index')
+            ->with('status', 'Category deleted successfully!');
+    }
+}
