@@ -33,7 +33,7 @@ class AccountController extends Controller
         ]);
 
         Account::create([
-            'user_id' => Auth::id(),
+            'user_id' => auth()->id(),
             'account_name' => $request->account_name,
             'balance' => $request->balance,
         ]);
@@ -47,7 +47,7 @@ class AccountController extends Controller
      */
     public function update(Request $request, Account $account)
     {
-        if ($account->user_id !== Auth::id()) {
+        if ($account->user_id !== auth()->id()) {
             abort(403);
         }
 

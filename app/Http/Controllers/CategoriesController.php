@@ -32,6 +32,7 @@ class CategoriesController extends Controller
         ]);
 
         Categories::create([
+            'user_id' => auth()->id(),
             'category_name' => $request->category_name,
             'type' => $request->type,
         ]);
@@ -45,6 +46,10 @@ class CategoriesController extends Controller
      */
     public function update(Request $request, Categories $category)
     {
+        if ($category->user_id !== auth()->id()) {
+            abort(403);
+        }
+
         $request->validate([
             'category_name' => [
                 'required', 
