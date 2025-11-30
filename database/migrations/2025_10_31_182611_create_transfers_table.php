@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('transfers', function (Blueprint $table) {
             $table->id('transfer_id');
+            $table->foreignId('user_id')->constrained('users', 'user_id')->onDelete('cascade');
             $table->foreignId('from_account_id')->constrained('accounts', 'account_id')->onDelete('cascade');
             $table->foreignId('to_account_id')->constrained('accounts', 'account_id')->onDelete('cascade');
             $table->decimal('amount', 18, 4);
