@@ -14,9 +14,11 @@ return new class extends Migration
         Schema::create('categories', function (Blueprint $table) {
             $table->id('category_id');
             $table->foreignId('user_id')->constrained('users', 'user_id')->onDelete('cascade');
-            $table->string('category_name')->unique();
+            $table->string('category_name');
             $table->enum('type', ['income', 'expense'])->notNull();
             $table->timestamps();
+
+            $table->unique(['user_id', 'category_name']);
         });
     }
 

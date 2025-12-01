@@ -16,7 +16,7 @@ class CategoriesController extends Controller
         // Fetch categories, usually common to the system or per user?
         // Assuming categories are global based on your schema (no user_id), 
         // but often they are distinct. I will just fetch all for now.
-        $categories = Categories::orderBy('created_at', 'desc')->paginate(10);
+        $categories = Categories::where('user_id', auth()->id())->orderBy('created_at', 'desc')->paginate(10);
 
         return view('categories.index', compact('categories'));
     }

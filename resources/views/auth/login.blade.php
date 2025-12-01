@@ -45,5 +45,11 @@
                 {{ 'Log in' }}
             </x-primary-button>
         </div>
+        <div class="mt-4 text-center">
+            <a href="{{ route('register') }}"
+                class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100">
+                {{ "Don't have an account? Register" }}
+            </a>
+        </div>
     </form>
 </x-guest-layout>
