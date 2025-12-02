@@ -3,62 +3,101 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Transaction;
+use App\Models\Account;
+use App\Models\Categories;
+use Illuminate\Support\Facades\Auth;
 
 class TransactionController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of the transactions.
      */
     public function index()
     {
-        //
+        $userId = Auth::id();
+
+        // Fetch transactions with relationships for the table
+        $transactions = Transaction::with(['account', 'category'])
+            ->where('user_id', $userId)
+            ->orderBy('transaction_date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->paginate(10);
+
+        // Fetch Accounts and Categories for the Create/Edit Dropdowns
+        $accounts = Account::where('user_id', $userId)->get();
+        // Assuming categories are global or user-specific. If global, remove the where clause.
+        $categories = Categories::where('user_id', $userId)->get();
+
+        return view('transactions.index', compact('transactions', 'accounts', 'categories'));
     }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
+     * Store a newly created transaction in storage.
      */
     public function store(Request $request)
     {
-        //
+        $request->validate([
+            'account_id' => 'required|exists:accounts,account_id',
+            'category_id' => 'required|exists:categories,category_id',
+            'type' => 'required|in:income,expense,transfer',
+            'amount' => 'required|numeric|min:0.01',
+            'transaction_date' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        Transaction::create([
+            'user_id' => Auth::id(),
+            'account_id' => $request->account_id,
+            'category_id' => $request->category_id,
+            'type' => $request->type,
+            'amount' => $request->amount,
+            'transaction_date' => $request->transaction_date,
+            'notes' => $request->notes,
+        ]);
+
+        // Note: You might want to update the Account balance here logic-wise
+
+        return redirect()->route('transactions.index')
+            ->with('status', 'Transaction recorded successfully!');
     }
 
     /**
-     * Display the specified resource.
+     * Update the specified transaction in storage.
      */
-    public function show(string $id)
+    public function update(Request $request, Transaction $transaction)
     {
-        //
+        if ($transaction->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $request->validate([
+            'account_id' => 'required|exists:accounts,account_id',
+            'category_id' => 'required|exists:categories,category_id',
+            'type' => 'required|in:income,expense,transfer',
+            'amount' => 'required|numeric|min:0.01',
+            'transaction_date' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $transaction->update($request->all());
+
+        return redirect()->route('transactions.index')
+            ->with('status', 'Transaction updated successfully!');
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Remove the specified transaction from storage.
      */
-    public function edit(string $id)
+    public function destroy(Transaction $transaction)
     {
-        //
-    }
+        if ($transaction->user_id !== Auth::id()) {
+            abort(403);
+        }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+        $transaction->delete();
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return redirect()->route('transactions.index')
+            ->with('status', 'Transaction deleted successfully!');
     }
 }
