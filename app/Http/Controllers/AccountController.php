@@ -11,14 +11,17 @@ class AccountController extends Controller
     /**
      * Display a listing of the accounts.
      */
-    public function index()
+    public function index(Request $request)
     {
         // Fetch accounts belonging to the logged-in user
         // distinct() is not needed here, but ensure we only get the user's data
         $accounts = Account::where('user_id', Auth::id())
             ->orderBy('created_at', 'desc')
             ->paginate(10);
-
+        // API Response
+        // if ($request->wantsJson() || $request->is('api/*')) {
+        //     return response()->json($accounts);
+        // }
         return view('accounts.index', compact('accounts'));
     }
 
