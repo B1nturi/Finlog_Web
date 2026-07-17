@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Categories;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Auth;
 
 class CategoriesController extends Controller
 {
@@ -16,7 +17,7 @@ class CategoriesController extends Controller
         // Fetch categories, usually common to the system or per user?
         // Assuming categories are global based on your schema (no user_id), 
         // but often they are distinct. I will just fetch all for now.
-        $categories = Categories::where('user_id', auth()->id())->orderBy('created_at', 'desc')->paginate(10);
+        $categories = Categories::where('user_id', Auth::id())->orderBy('created_at', 'desc')->paginate(10);
 
         return view('categories.index', compact('categories'));
     }
@@ -32,7 +33,7 @@ class CategoriesController extends Controller
         ]);
 
         Categories::create([
-            'user_id' => auth()->id(),
+            'user_id' => Auth::id(),
             'category_name' => $request->category_name,
             'type' => $request->type,
         ]);
@@ -46,7 +47,7 @@ class CategoriesController extends Controller
      */
     public function update(Request $request, Categories $category)
     {
-        if ($category->user_id !== auth()->id()) {
+        if ($category->user_id !== Auth::id()) {
             abort(403);
         }
 

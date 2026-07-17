@@ -2,33 +2,128 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
     public function up(): void
     {
-        // This trigger combines the logic for both 'income' and 'expense'
+        // This trigger combines the logic for both 'income(1)', 'expense(2) and transfer(3)'
         // from the 'transactions' table into a single, more efficient trigger.
-        DB::unprepared('
-            CREATE TRIGGER trg_transaction_after_insert
-            AFTER INSERT ON transactions
+        DB::unprepared("
+        CREATE TRIGGER trg_transaction_after_insert
+        AFTER INSERT ON transactions
+        FOR EACH ROW
+        BEGIN
+            DECLARE v_expense_type_id BIGINT;
+
+            SELECT expense_type_id
+            INTO v_expense_type_id
+            FROM categories
+            WHERE category_id = NEW.category_id;
+
+            IF v_expense_type_id = 1 THEN
+                -- Income
+                UPDATE accounts
+                SET balance = balance + NEW.amount
+                WHERE account_id = NEW.account_id;
+            ELSE
+                -- Expense
+                UPDATE accounts
+                SET balance = balance - NEW.amount
+                WHERE account_id = NEW.account_id;
+            END IF;
+        END;
+        ");
+
+        DB::unprepared("
+            CREATE TRIGGER trg_transaction_after_update
+            AFTER UPDATE ON transactions
             FOR EACH ROW
             BEGIN
-                IF NEW.type = \'income\' THEN
-                    UPDATE accounts
-                    SET balance = balance + NEW.amount
-                    WHERE account_id = NEW.account_id;
-                ELSEIF NEW.type = \'expense\' THEN
-                    UPDATE accounts
-                    SET balance = balance - NEW.amount
-                    WHERE account_id = NEW.account_id;
+                DECLARE old_type BIGINT;
+                DECLARE new_type BIGINT;
+
+                SELECT expense_type_id
+                INTO old_type
+                FROM categories
+                WHERE category_id = OLD.category_id;
+
+                SELECT expense_type_id
+                INTO new_type
+                FROM categories
+                WHERE category_id = NEW.category_id;
+
+                /* ==========================
+                SOFT DELETE
+                ========================== */
+                IF OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
+
+                    -- Reverse the old transaction
+                    IF old_type = 1 THEN
+                        -- Income -> subtract
+                        UPDATE accounts
+                        SET balance = balance - OLD.amount
+                        WHERE account_id = OLD.account_id;
+                    ELSE
+                        -- Expense -> add back
+                        UPDATE accounts
+                        SET balance = balance + OLD.amount
+                        WHERE account_id = OLD.account_id;
+                    END IF;
+
+                /* ==========================
+                RESTORE
+                ========================== */
+                ELSEIF OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL THEN
+
+                    -- Apply the transaction again
+                    IF new_type = 1 THEN
+                        -- Income
+                        UPDATE accounts
+                        SET balance = balance + NEW.amount
+                        WHERE account_id = NEW.account_id;
+                    ELSE
+                        -- Expense
+                        UPDATE accounts
+                        SET balance = balance - NEW.amount
+                        WHERE account_id = NEW.account_id;
+                    END IF;
+
+                /* ==========================
+                NORMAL UPDATE
+                ========================== */
+                ELSEIF OLD.deleted_at IS NULL AND NEW.deleted_at IS NULL THEN
+
+                    -- Undo OLD transaction
+                    IF old_type = 1 THEN
+                        UPDATE accounts
+                        SET balance = balance - OLD.amount
+                        WHERE account_id = OLD.account_id;
+                    ELSE
+                        UPDATE accounts
+                        SET balance = balance + OLD.amount
+                        WHERE account_id = OLD.account_id;
+                    END IF;
+
+                    -- Apply NEW transaction
+                    IF new_type = 1 THEN
+                        UPDATE accounts
+                        SET balance = balance + NEW.amount
+                        WHERE account_id = NEW.account_id;
+                    ELSE
+                        UPDATE accounts
+                        SET balance = balance - NEW.amount
+                        WHERE account_id = NEW.account_id;
+                    END IF;
+
                 END IF;
+
             END;
-        ');
+            ");
 
         // This trigger handles the 'transfers' table logic.
         DB::unprepared('

@@ -13,6 +13,7 @@ class AccountController extends Controller
      */
     public function index(Request $request)
     {
+
         // Fetch accounts belonging to the logged-in user
         // distinct() is not needed here, but ensure we only get the user's data
         $accounts = Account::where('user_id', Auth::id())
@@ -36,7 +37,7 @@ class AccountController extends Controller
         ]);
 
         Account::create([
-            'user_id' => auth()->id(),
+            'user_id' => Auth::id(),
             'account_name' => $request->account_name,
             'balance' => $request->balance,
         ]);
@@ -50,7 +51,7 @@ class AccountController extends Controller
      */
     public function update(Request $request, Account $account)
     {
-        if ($account->user_id !== auth()->id()) {
+        if ($account->user_id !== Auth::id()) {
             abort(403);
         }
 

@@ -23,22 +23,22 @@ class DashboardController extends Controller
 
         // 2. All-time stats
         $totalIncome = Transaction::where('user_id', $userId)
-            ->where('type', 'income')
+            // ->where('expense_type_id', 1)
             ->sum('amount');
             
         $totalExpense = Transaction::where('user_id', $userId)
-            ->where('type', 'expense')
+            // ->where('expense_type_id', 2)
             ->sum('amount');
 
         // 3. Current Month Stats (Specific for trend analysis)
         $monthlyIncome = Transaction::where('user_id', $userId)
-            ->where('type', 'income')
+            // ->where('expense_type_id', 1)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
             ->sum('amount');
 
         $monthlyExpense = Transaction::where('user_id', $userId)
-            ->where('type', 'expense')
+            // ->where('expense_type_id', 2)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
             ->sum('amount');
@@ -55,9 +55,9 @@ class DashboardController extends Controller
 
         // 5. Savings Rate Calculation (Current Month)
         $savingsRate = 0;
-        if ($monthlyIncome > 0) {
-            $savingsRate = (($monthlyIncome - $monthlyExpense) / $monthlyIncome) * 100;
-        }
+        // if ($monthlyIncome > 0) {
+        //     $savingsRate = (($monthlyIncome - $monthlyExpense) / $monthlyIncome) * 100;
+        // }
 
         return view('dashboard', compact(
             'totalBalance', 

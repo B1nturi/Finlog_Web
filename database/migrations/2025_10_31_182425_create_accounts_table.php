@@ -12,11 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('accounts', function (Blueprint $table) {
-            $table->id('account_id');
-            $table->foreignId('user_id')->constrained('users', 'user_id')->onDelete('cascade');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('users', 'id');
             $table->string('account_name');
             $table->decimal('balance', 18, 4)->default(0);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 
