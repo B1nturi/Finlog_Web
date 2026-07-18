@@ -1,22 +1,19 @@
 <x-app-layout>
-    <!-- Alpine Data Context for Editing -->
+    <!-- Alpine Data Context -->
     <div x-data="{
         editingTransaction: { 
             id: null, 
             account_id: '', 
             category_id: '', 
-            type: 'expense', 
             amount: '', 
             transaction_date: '', 
             notes: '' 
         },
         openEditModal(transaction) {
-            this.editingTransaction.id = transaction.transaction_id;
+            this.editingTransaction.id = transaction.id;
             this.editingTransaction.account_id = transaction.account_id;
             this.editingTransaction.category_id = transaction.category_id;
-            this.editingTransaction.type = transaction.type;
             this.editingTransaction.amount = transaction.amount;
-            // Format date to YYYY-MM-DD for HTML date input
             this.editingTransaction.transaction_date = transaction.transaction_date.substring(0, 10);
             this.editingTransaction.notes = transaction.notes;
             $dispatch('open-modal', 'edit-transaction-modal');
@@ -27,12 +24,11 @@
                 <h2 class="font-bold text-3xl text-gray-900 dark:text-gray-100 leading-tight">
                     {{ 'Transactions' }}
                 </h2>
-                <!-- Trigger Create Modal -->
                 <button 
                     x-data=""
                     x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')"
-                    class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-lg font-bold text-sm text-white uppercase tracking-wide hover:bg-indigo-700 focus:bg-indigo-700 active:bg-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150">
-                    Add Transaction
+                    class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-lg font-bold text-sm text-white uppercase tracking-wide hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150">
+                    Add Transactions
                 </button>
             </div>
         </x-slot>
@@ -55,21 +51,11 @@
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Date
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Category / Notes
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Account
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Amount
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Actions
-                                </th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category / Notes</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Account</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
+                                <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
@@ -94,35 +80,18 @@
                                         {{ $transaction->account->account_name ?? 'Unknown Account' }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="flex items-center">
-                                            @php
-                                                $colorClass = match($transaction->type) {
-                                                    'income' => 'text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30',
-                                                    'expense' => 'text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-900/30',
-                                                    'transfer' => 'text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30',
-                                                    default => 'text-gray-600'
-                                                };
-                                                $sign = $transaction->type == 'expense' ? '-' : '+';
-                                                if($transaction->type == 'transfer') $sign = '';
-                                            @endphp
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold {{ $colorClass }}">
-                                                {{ $sign }}${{ number_format($transaction->amount, 2) }}
-                                            </span>
-                                        </div>
+                                        <span class="inline-flex items-center text-sm font-bold text-gray-900 dark:text-gray-100">
+                                            ${{ number_format($transaction->amount, 2) }}
+                                        </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <button 
-                                            @click="openEditModal({{ json_encode($transaction) }})"
-                                            class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 font-semibold mr-4 focus:outline-none">
+                                        <button @click="openEditModal({{ json_encode($transaction) }})" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 font-semibold mr-4">
                                             Edit
                                         </button>
-                                        
-                                        <form action="{{ route('transactions.destroy', $transaction->transaction_id) }}" method="POST" class="inline-block" onsubmit="confirmDelete(event)">
+                                        <form action="{{ route('transactions.destroy', $transaction->id) }}" method="POST" class="inline-block" onsubmit="confirmDelete(event)">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 font-semibold focus:outline-none">
-                                                Delete
-                                            </button>
+                                            <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-900 font-semibold">Delete</button>
                                         </form>
                                     </td>
                                 </tr>
@@ -136,7 +105,6 @@
                         </tbody>
                     </table>
                 </div>
-                
                 @if($transactions->hasPages())
                     <div class="px-6 py-4 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-700">
                         {{ $transactions->links() }}
@@ -145,83 +113,84 @@
             </div>
         </div>
 
-        <!-- ==================== CREATE TRANSACTION MODAL ==================== -->
-        <x-modal name="create-transaction-modal" :show="$errors->any()" focusable>
-            <div class="p-6">
-                <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
-                    {{ 'Log New Transaction' }}
-                </h2>
+        <!-- ==================== BULK CREATE TRANSACTION MODAL ==================== -->
+        <x-modal name="create-transaction-modal" :show="$errors->any()" focusable maxWidth="4xl">
+            <div class="p-6" x-data="bulkTransactionForm()">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100">
+                        {{ 'Bulk Log Transactions' }}
+                    </h2>
+                    <button type="button" @click="addRow()" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        + Add Another Row
+                    </button>
+                </div>
 
-                <form method="POST" action="{{ route('transactions.store') }}" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Validation Errors Display -->
+                @if ($errors->any())
+                    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                        <ul class="list-disc list-inside text-sm">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('transactions.store') }}">
                     @csrf
-
-                    <!-- Account Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="create_account_id" :value="__('Account')" />
-                        <select id="create_account_id" name="account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            <option value="">Select Account</option>
-                            @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}" {{ old('account_id') == $account->account_id ? 'selected' : '' }}>
-                                    {{ $account->account_name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <x-input-error :messages="$errors->get('account_id')" class="mt-2" />
+                    
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-100 dark:border-gray-800">
+                                    <th class="pb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Date</th>
+                                    <th class="pb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Account</th>
+                                    <th class="pb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Category</th>
+                                    <th class="pb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Amount</th>
+                                    <th class="pb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Notes</th>
+                                    <th class="pb-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(row, index) in rows" :key="index">
+                                    <tr>
+                                        <td class="py-3 pr-2">
+                                            <input type="date" x-bind:name="'transactions[' + index + '][transaction_date]'" x-model="row.transaction_date" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                                        </td>
+                                        <td class="py-3 pr-2">
+                                            <select x-bind:name="'transactions[' + index + '][account_id]'" x-model="row.account_id" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                                                <option value="">Select...</option>
+                                                @foreach($accounts as $account)
+                                                    <option value="{{ $account->id }}">{{ $account->account_name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td class="py-3 pr-2">
+                                            <select x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category_id" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                                                <option value="">Select...</option>
+                                                @foreach($categories as $category)
+                                                    <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td class="py-3 pr-2">
+                                            <input type="number" step="0.01" x-bind:name="'transactions[' + index + '][amount]'" x-model="row.amount" placeholder="0.00" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                                        </td>
+                                        <td class="py-3 pr-2">
+                                            <input type="text" x-bind:name="'transactions[' + index + '][notes]'" x-model="row.notes" placeholder="Optional" class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                                        </td>
+                                        <td class="py-3 text-right">
+                                            <button type="button" @click="removeRow(index)" x-show="rows.length > 1" class="text-red-500 hover:text-red-700 font-bold px-2 py-1" title="Remove Row">&times;</button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
                     </div>
 
-                    <!-- Category Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="create_category_id" :value="__('Category')" />
-                        <select id="create_category_id" name="category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            <option value="">Select Category</option>
-                            @foreach($categories as $category)
-                                <option value="{{ $category->category_id }}" {{ old('category_id') == $category->category_id ? 'selected' : '' }}>
-                                    {{ $category->category_name }} ({{ ucfirst($category->type) }})
-                                </option>
-                            @endforeach
-                        </select>
-                        <x-input-error :messages="$errors->get('category_id')" class="mt-2" />
-                    </div>
-
-                    <!-- Type Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="create_type" :value="__('Type')" />
-                        <select id="create_type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            <option value="expense" {{ old('type') == 'expense' ? 'selected' : '' }}>Expense</option>
-                            <option value="income" {{ old('type') == 'income' ? 'selected' : '' }}>Income</option>
-                            <option value="transfer" {{ old('type') == 'transfer' ? 'selected' : '' }}>Transfer</option>
-                        </select>
-                        <x-input-error :messages="$errors->get('type')" class="mt-2" />
-                    </div>
-
-                    <!-- Amount -->
-                    <div class="col-span-1">
-                        <x-input-label for="create_amount" :value="__('Amount')" />
-                        <x-text-input id="create_amount" name="amount" type="number" step="0.01" class="mt-1 block w-full" :value="old('amount')" required placeholder="0.00" />
-                        <x-input-error :messages="$errors->get('amount')" class="mt-2" />
-                    </div>
-
-                    <!-- Date -->
-                    <div class="col-span-1">
-                        <x-input-label for="create_date" :value="__('Date')" />
-                        <x-text-input id="create_date" name="transaction_date" type="date" class="mt-1 block w-full" :value="old('transaction_date', date('Y-m-d'))" required />
-                        <x-input-error :messages="$errors->get('transaction_date')" class="mt-2" />
-                    </div>
-
-                    <!-- Notes (Full Width) -->
-                    <div class="col-span-1 md:col-span-2">
-                        <x-input-label for="create_notes" :value="__('Notes (Optional)')" />
-                        <textarea id="create_notes" name="notes" rows="3" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">{{ old('notes') }}</textarea>
-                        <x-input-error :messages="$errors->get('notes')" class="mt-2" />
-                    </div>
-
-                    <div class="col-span-1 md:col-span-2 flex justify-end gap-3 mt-2">
-                        <x-secondary-button x-on:click="$dispatch('close')">
-                            {{ 'Cancel' }}
-                        </x-secondary-button>
-                        <x-primary-button class="ml-3">
-                            {{ 'Save Transaction' }}
-                        </x-primary-button>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <x-secondary-button x-on:click="$dispatch('close')">Cancel</x-secondary-button>
+                        <x-primary-button>Save All Transactions</x-primary-button>
                     </div>
                 </form>
             </div>
@@ -230,86 +199,91 @@
         <!-- ==================== EDIT TRANSACTION MODAL ==================== -->
         <x-modal name="edit-transaction-modal" focusable>
             <div class="p-6">
-                <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
-                    {{ 'Edit Transaction' }}
-                </h2>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">Edit Transaction</h2>
 
-                <form method="POST" x-bind:action="'{{ route('transactions.index') }}/' + editingTransaction.id" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <form method="POST" x-bind:action="'{{ route('transactions.index') }}/' + editingTransaction.id" class="mt-6 grid grid-cols-1 gap-6">
                     @csrf
                     @method('PUT')
 
-                    <!-- Account Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="edit_account_id" :value="__('Account')" />
-                        <select id="edit_account_id" name="account_id" x-model="editingTransaction.account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}">{{ $account->account_name }}</option>
-                            @endforeach
-                        </select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="edit_date" :value="__('Date')" />
+                            <x-text-input id="edit_date" name="transaction_date" type="date" class="mt-1 block w-full" x-model="editingTransaction.transaction_date" required />
+                        </div>
+                        <div>
+                            <x-input-label for="edit_amount" :value="__('Amount')" />
+                            <x-text-input id="edit_amount" name="amount" type="number" step="0.01" class="mt-1 block w-full" x-model="editingTransaction.amount" required />
+                        </div>
                     </div>
 
-                    <!-- Category Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="edit_category_id" :value="__('Category')" />
-                        <select id="edit_category_id" name="category_id" x-model="editingTransaction.category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            @foreach($categories as $category)
-                                <option value="{{ $category->category_id }}">{{ $category->category_name }}</option>
-                            @endforeach
-                        </select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="edit_account_id" :value="__('Account')" />
+                            <select id="edit_account_id" name="account_id" x-model="editingTransaction.account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm" required>
+                                @foreach($accounts as $account)
+                                    <option value="{{ $account->id }}">{{ $account->account_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <x-input-label for="edit_category_id" :value="__('Category')" />
+                            <select id="edit_category_id" name="category_id" x-model="editingTransaction.category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm" required>
+                                @foreach($categories as $category)
+                                    <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
-                    <!-- Type Select -->
-                    <div class="col-span-1">
-                        <x-input-label for="edit_type" :value="__('Type')" />
-                        <select id="edit_type" name="type" x-model="editingTransaction.type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            <option value="expense">Expense</option>
-                            <option value="income">Income</option>
-                            <option value="transfer">Transfer</option>
-                        </select>
-                    </div>
-
-                    <!-- Amount -->
-                    <div class="col-span-1">
-                        <x-input-label for="edit_amount" :value="__('Amount')" />
-                        <x-text-input id="edit_amount" name="amount" type="number" step="0.01" class="mt-1 block w-full" x-model="editingTransaction.amount" required />
-                    </div>
-
-                    <!-- Date -->
-                    <div class="col-span-1">
-                        <x-input-label for="edit_date" :value="__('Date')" />
-                        <x-text-input id="edit_date" name="transaction_date" type="date" class="mt-1 block w-full" x-model="editingTransaction.transaction_date" required />
-                    </div>
-
-                    <!-- Notes -->
-                    <div class="col-span-1 md:col-span-2">
+                    <div>
                         <x-input-label for="edit_notes" :value="__('Notes')" />
-                        <textarea id="edit_notes" name="notes" rows="3" x-model="editingTransaction.notes" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"></textarea>
+                        <textarea id="edit_notes" name="notes" rows="2" x-model="editingTransaction.notes" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm"></textarea>
                     </div>
 
-                    <div class="col-span-1 md:col-span-2 flex justify-end gap-3 mt-2">
-                        <x-secondary-button x-on:click="$dispatch('close')">
-                            {{ 'Cancel' }}
-                        </x-secondary-button>
-                        <x-primary-button class="ml-3">
-                            {{ 'Update Transaction' }}
-                        </x-primary-button>
+                    <div class="flex justify-end gap-3 mt-2">
+                        <x-secondary-button x-on:click="$dispatch('close')">Cancel</x-secondary-button>
+                        <x-primary-button>Update Transaction</x-primary-button>
                     </div>
                 </form>
             </div>
         </x-modal>
     </div>
 
-    <!-- 
-      CDN Script Removed. 
-      SweetAlert2 is now expected to be imported in resources/js/app.js 
-      and assigned to window.Swal 
-    -->
     <script>
+        // Alpine data function for managing bulk rows
+        function bulkTransactionForm() {
+            return {
+                rows: [{ 
+                    account_id: '', 
+                    category_id: '', 
+                    amount: '', 
+                    transaction_date: new Date().toISOString().substring(0, 10), 
+                    notes: '' 
+                }],
+                addRow() {
+                    // Carry over the date from the last row for faster entry
+                    let lastDate = this.rows.length > 0 ? this.rows[this.rows.length - 1].transaction_date : new Date().toISOString().substring(0, 10);
+                    
+                    this.rows.push({ 
+                        account_id: '', 
+                        category_id: '', 
+                        amount: '', 
+                        transaction_date: lastDate, 
+                        notes: '' 
+                    });
+                },
+                removeRow(index) {
+                    if (this.rows.length > 1) {
+                        this.rows.splice(index, 1);
+                    }
+                }
+            }
+        }
+
         function confirmDelete(event) {
             event.preventDefault();
             const form = event.target;
 
-            // Assumes window.Swal is defined in app.js
             Swal.fire({
                 title: 'Are you sure?',
                 text: "This action cannot be undone!",

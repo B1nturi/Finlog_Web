@@ -11,30 +11,30 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        // This trigger combines the logic for both 'income(1)', 'expense(2) and transfer(3)'
+        // This trigger combines the logic for both 'Income(1)', 'Expense(2) and transfer(3)'
         // from the 'transactions' table into a single, more efficient trigger.
         DB::unprepared("
         CREATE TRIGGER trg_transaction_after_insert
         AFTER INSERT ON transactions
         FOR EACH ROW
         BEGIN
-            DECLARE v_expense_type_id BIGINT;
+            DECLARE v_transaction_type_id BIGINT;
 
-            SELECT expense_type_id
-            INTO v_expense_type_id
+            SELECT transaction_type_id
+            INTO v_transaction_type_id
             FROM categories
-            WHERE category_id = NEW.category_id;
+            WHERE id = NEW.category_id;
 
-            IF v_expense_type_id = 1 THEN
+            IF v_transaction_type_id = 1 THEN
                 -- Income
                 UPDATE accounts
                 SET balance = balance + NEW.amount
-                WHERE account_id = NEW.account_id;
+                WHERE id = NEW.account_id;
             ELSE
                 -- Expense
                 UPDATE accounts
                 SET balance = balance - NEW.amount
-                WHERE account_id = NEW.account_id;
+                WHERE id = NEW.account_id;
             END IF;
         END;
         ");
@@ -47,15 +47,15 @@ return new class extends Migration {
                 DECLARE old_type BIGINT;
                 DECLARE new_type BIGINT;
 
-                SELECT expense_type_id
+                SELECT transaction_type_id
                 INTO old_type
                 FROM categories
-                WHERE category_id = OLD.category_id;
+                WHERE id = OLD.category_id;
 
-                SELECT expense_type_id
+                SELECT transaction_type_id
                 INTO new_type
                 FROM categories
-                WHERE category_id = NEW.category_id;
+                WHERE id = NEW.category_id;
 
                 /* ==========================
                 SOFT DELETE
@@ -67,12 +67,12 @@ return new class extends Migration {
                         -- Income -> subtract
                         UPDATE accounts
                         SET balance = balance - OLD.amount
-                        WHERE account_id = OLD.account_id;
+                        WHERE id = OLD.account_id;
                     ELSE
                         -- Expense -> add back
                         UPDATE accounts
                         SET balance = balance + OLD.amount
-                        WHERE account_id = OLD.account_id;
+                        WHERE id = OLD.account_id;
                     END IF;
 
                 /* ==========================
@@ -85,12 +85,12 @@ return new class extends Migration {
                         -- Income
                         UPDATE accounts
                         SET balance = balance + NEW.amount
-                        WHERE account_id = NEW.account_id;
+                        WHERE id = NEW.account_id;
                     ELSE
                         -- Expense
                         UPDATE accounts
                         SET balance = balance - NEW.amount
-                        WHERE account_id = NEW.account_id;
+                        WHERE id = NEW.account_id;
                     END IF;
 
                 /* ==========================
@@ -102,22 +102,22 @@ return new class extends Migration {
                     IF old_type = 1 THEN
                         UPDATE accounts
                         SET balance = balance - OLD.amount
-                        WHERE account_id = OLD.account_id;
+                        WHERE id = OLD.account_id;
                     ELSE
                         UPDATE accounts
                         SET balance = balance + OLD.amount
-                        WHERE account_id = OLD.account_id;
+                        WHERE id = OLD.account_id;
                     END IF;
 
                     -- Apply NEW transaction
                     IF new_type = 1 THEN
                         UPDATE accounts
                         SET balance = balance + NEW.amount
-                        WHERE account_id = NEW.account_id;
+                        WHERE id = NEW.account_id;
                     ELSE
                         UPDATE accounts
                         SET balance = balance - NEW.amount
-                        WHERE account_id = NEW.account_id;
+                        WHERE id = NEW.account_id;
                     END IF;
 
                 END IF;
@@ -134,12 +134,12 @@ return new class extends Migration {
                 -- Decrease sender\'s balance
                 UPDATE accounts
                 SET balance = balance - NEW.amount
-                WHERE account_id = NEW.from_account_id;
+                WHERE id = NEW.from_account_id;
 
                 -- Increase receiver\'s balance
                 UPDATE accounts
                 SET balance = balance + NEW.amount
-                WHERE account_id = NEW.to_account_id;
+                WHERE id = NEW.to_account_id;
             END;
         ');
     }
@@ -152,5 +152,6 @@ return new class extends Migration {
         // Drop the triggers in the reverse order of creation (optional, but good practice)
         DB::unprepared('DROP TRIGGER IF EXISTS trg_transfer_after_insert');
         DB::unprepared('DROP TRIGGER IF EXISTS trg_transaction_after_insert');
+        DB::unprepared('DROP TRIGGER IF EXISTS trg_transaction_after_update');
     }
 };
