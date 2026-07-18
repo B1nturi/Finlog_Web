@@ -3,7 +3,7 @@
     <div x-data="{
         editingAccount: { id: null, account_name: '', balance: '' },
         openEditModal(account) {
-            this.editingAccount.id = account.account_id;
+            this.editingAccount.id = account.id;
             this.editingAccount.account_name = account.account_name;
             this.editingAccount.balance = account.balance;
             $dispatch('open-modal', 'edit-account-modal');
@@ -75,7 +75,7 @@
                                         </button>
                                         
                                         <!-- Delete Form -->
-                                        <form action="{{ route('accounts.destroy', $account->account_id) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to delete this account?');">
+                                        <form action="{{ route('accounts.destroy', $account->id) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to delete this account?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 font-semibold focus:outline-none">
