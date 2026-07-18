@@ -29,13 +29,13 @@ class CategoriesController extends Controller
     {
         $request->validate([
             'category_name' => 'required|string|max:255|unique:categories,category_name',
-            'type' => 'required|in:income,expense',
+            'transaction_type_id' => 'required|exists:transaction_types,id',
         ]);
 
         Categories::create([
             'user_id' => Auth::id(),
             'category_name' => $request->category_name,
-            'type' => $request->type,
+            'transaction_type_id' => $request->transaction_type_id,
         ]);
 
         return redirect()->route('categories.index')
@@ -59,10 +59,10 @@ class CategoriesController extends Controller
                 // Ignore current category ID for unique check using custom primary key
                 Rule::unique('categories', 'category_name')->ignore($category->category_id, 'category_id')
             ],
-            'type' => 'required|in:income,expense',
+            'transaction_type_id' => 'required|exists:transaction_types,id',
         ]);
 
-        $category->update($request->only('category_name', 'type'));
+        $category->update($request->only('category_name', 'transaction_type_id'));
 
         return redirect()->route('categories.index')
             ->with('status', 'Category updated successfully!');

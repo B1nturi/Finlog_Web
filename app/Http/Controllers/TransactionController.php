@@ -40,7 +40,6 @@ class TransactionController extends Controller
         $request->validate([
             'account_id' => 'required|exists:accounts,account_id',
             'category_id' => 'required|exists:categories,category_id',
-            'type' => 'required|in:income,expense,transfer',
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
@@ -50,7 +49,6 @@ class TransactionController extends Controller
             'user_id' => Auth::id(),
             'account_id' => $request->account_id,
             'category_id' => $request->category_id,
-            'type' => $request->type,
             'amount' => $request->amount,
             'transaction_date' => $request->transaction_date,
             'notes' => $request->notes,
@@ -74,7 +72,6 @@ class TransactionController extends Controller
         $request->validate([
             'account_id' => 'required|exists:accounts,account_id',
             'category_id' => 'required|exists:categories,category_id',
-            'type' => 'required|in:income,expense,transfer',
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
