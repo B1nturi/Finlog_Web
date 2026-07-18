@@ -4,15 +4,25 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Categories extends Model
 {
-    use SoftDeletes;
-    
-    protected $primaryKey = 'category_id';
+    use HasUuids, SoftDeletes;
+
     protected $fillable = [
         'category_name',
-        'expense_type_id',
+        'transaction_type_id',
         'user_id',
     ];
+    
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+    
+    public function transactionType()
+    {
+        return $this->belongsTo(TransactionType::class, 'transaction_type_id');
+    }
 }

@@ -11,9 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('expense_types', function (Blueprint $table) {
-            $table->id('expense_type_id');
-            $table->string('expense_type_name', 255);
+        Schema::create('transaction_types', function (Blueprint $table) {
+            $table->id('transaction_type_id');
+            $table->string('transaction_type_name', 255);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -24,6 +24,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('expense_type');
+        Schema::dropIfExists('transaction_types');
     }
 };

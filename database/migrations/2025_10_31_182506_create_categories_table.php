@@ -15,7 +15,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained('users', 'id');
             $table->string('category_name');
-            $table->foreignId('expense_type_id')->constrained('expense_types', 'expense_type_id')->notNull();
+            $table->foreignId('transaction_type_id')->constrained('transaction_types', 'transaction_type_id')->notNull();
             $table->timestamps();
             $table->softDeletes();
 

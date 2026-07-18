@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 class Account extends Model
 {
     use HasUuids, SoftDeletes;
+
     protected $fillable = [
         'user_id',
         'account_name',

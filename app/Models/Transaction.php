@@ -4,11 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Transaction extends Model
 {
-    use SoftDeletes;
-    protected $primaryKey = 'transaction_id';
+    use HasUuids, SoftDeletes;
+    
     protected $fillable = [
         'user_id',
         'account_id',
@@ -22,6 +23,11 @@ class Transaction extends Model
         'transaction_date' => 'date',
         'amount' => 'decimal:2'
     ];
+    
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 
     public function account()
     {
