@@ -1,11 +1,11 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingCategory: { id: null, category_name: '', type: 'expense' },
+        editingCategory: { id: null, category_name: '', transaction_type_id: '' },
         openEditModal(category) {
-            this.editingCategory.id = category.category_id;
+            this.editingCategory.id = category.id;
             this.editingCategory.category_name = category.category_name;
-            this.editingCategory.type = category.type;
+            this.editingCategory.transaction_type_id = category.transaction_type_id;
             $dispatch('open-modal', 'edit-category-modal');
         }
     }">
@@ -62,8 +62,9 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $category->type === 'income' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }}">
-                                            {{ ucfirst($category->type) }}
+                                        <!-- Dynamically showing Transaction Type Name -->
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ strtolower(optional($category->transactionType)->transaction_type_name) === 'income' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }}">
+                                            {{ ucfirst(optional($category->transactionType)->transaction_type_name ?? 'N/A') }}
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -75,7 +76,7 @@
                                         </button>
                                         
                                         <!-- Delete Form -->
-                                        <form action="{{ route('categories.destroy', $category->category_id) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to delete this category?');">
+                                        <form action="{{ route('categories.destroy', $category->id) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to delete this category?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 font-semibold focus:outline-none">
@@ -104,7 +105,7 @@
         </div>
 
         <!-- ==================== CREATE CATEGORY MODAL ==================== -->
-        <x-modal name="create-category-modal" :show="$errors->has('category_name') || $errors->has('type')" focusable>
+        <x-modal name="create-category-modal" :show="$errors->has('category_name') || $errors->has('transaction_type_id')" focusable>
             <div class="p-6">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
                     {{ 'Create New Category' }}
@@ -123,14 +124,18 @@
                         <x-input-error :messages="$errors->get('category_name')" class="mt-2" />
                     </div>
 
-                    <!-- Type Select -->
+                    <!-- Dynamic Transaction Type Select -->
                     <div>
                         <x-input-label for="create_type" :value="__('Type')" />
-                        <select id="create_type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
-                            <option value="expense" {{ old('type') == 'expense' ? 'selected' : '' }}>Expense</option>
-                            <option value="income" {{ old('type') == 'income' ? 'selected' : '' }}>Income</option>
+                        <select id="create_type" name="transaction_type_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
+                            <option value="" disabled selected>Select a type...</option>
+                            @foreach($transactionTypes as $type)
+                                <option value="{{ $type->transaction_type_id }}" {{ old('transaction_type_id') == $type->transaction_type_id ? 'selected' : '' }}>
+                                    {{ ucfirst($type->transaction_type_name) }}
+                                </option>
+                            @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('type')" class="mt-2" />
+                        <x-input-error :messages="$errors->get('transaction_type_id')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -155,7 +160,6 @@
                     {{ 'Update the category details below.' }}
                 </p>
 
-                <!-- Dynamic Action Binding -->
                 <form method="POST" x-bind:action="'{{ route('categories.index') }}/' + editingCategory.id" class="mt-6 space-y-6">
                     @csrf
                     @method('PUT')
@@ -167,14 +171,17 @@
                         <x-input-error :messages="$errors->get('category_name')" class="mt-2" />
                     </div>
 
-                    <!-- Type Select -->
+                    <!-- Dynamic Transaction Type Select (x-model binding) -->
                     <div>
                         <x-input-label for="edit_type" :value="__('Type')" />
-                        <select id="edit_type" name="type" x-model="editingCategory.type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
-                            <option value="expense">Expense</option>
-                            <option value="income">Income</option>
+                        <select id="edit_type" name="transaction_type_id" x-model="editingCategory.transaction_type_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
+                            @foreach($transactionTypes as $type)
+                                <option value="{{ $type->transaction_type_id }}">
+                                    {{ ucfirst($type->transaction_type_name) }}
+                                </option>
+                            @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('type')" class="mt-2" />
+                        <x-input-error :messages="$errors->get('transaction_type_id')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">

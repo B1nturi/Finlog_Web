@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(['user_id', 'category_name']);
+            $table->unique(['user_id', 'category_name', 'deleted_at']);
         });
     }
 

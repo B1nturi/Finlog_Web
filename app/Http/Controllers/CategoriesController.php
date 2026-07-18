@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Categories;
+use App\Models\TransactionType;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 
@@ -19,7 +20,9 @@ class CategoriesController extends Controller
         // but often they are distinct. I will just fetch all for now.
         $categories = Categories::where('user_id', Auth::id())->orderBy('created_at', 'desc')->paginate(10);
 
-        return view('categories.index', compact('categories'));
+        $transactionTypes = TransactionType::all();
+
+        return view('categories.index', compact('categories', 'transactionTypes'));
     }
 
     /**
@@ -28,8 +31,9 @@ class CategoriesController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'category_name' => 'required|string|max:255|unique:categories,category_name',
-            'transaction_type_id' => 'required|exists:transaction_types,id',
+            'category_name' => ['required', 'string', 'max:255', 
+                Rule::unique('categories', 'category_name')->where('user_id', Auth::id())->whereNull('deleted_at'),],
+            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
         ]);
 
         Categories::create([
@@ -57,9 +61,9 @@ class CategoriesController extends Controller
                 'string', 
                 'max:255', 
                 // Ignore current category ID for unique check using custom primary key
-                Rule::unique('categories', 'category_name')->ignore($category->category_id, 'category_id')
+                Rule::unique('categories', 'category_name')->ignore($category->id, 'id')->where('user_id', Auth::id())->whereNull('deleted_at')
             ],
-            'transaction_type_id' => 'required|exists:transaction_types,id',
+            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
         ]);
 
         $category->update($request->only('category_name', 'transaction_type_id'));
