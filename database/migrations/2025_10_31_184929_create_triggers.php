@@ -142,6 +142,34 @@ return new class extends Migration {
                 WHERE id = NEW.to_account_id;
             END;
         ');
+
+        DB::unprepared('
+            CREATE TRIGGER trg_transfer_after_update
+            AFTER UPDATE ON transfers
+            FOR EACH ROW
+            BEGIN
+                -- 1. Reverse the OLD transaction amounts (Restore original balances)
+                UPDATE accounts
+                SET balance = balance + OLD.amount
+                WHERE id = OLD.from_account_id;
+
+                UPDATE accounts
+                SET balance = balance - OLD.amount
+                WHERE id = OLD.to_account_id;
+
+                -- 2. Apply NEW transaction amounts ONLY if it is NOT a soft-delete
+                -- (Checks if deleted_at was changed from NULL to a timestamp)
+                IF NEW.deleted_at IS NULL THEN
+                    UPDATE accounts
+                    SET balance = balance - NEW.amount
+                    WHERE id = NEW.from_account_id;
+
+                    UPDATE accounts
+                    SET balance = balance + NEW.amount
+                    WHERE id = NEW.to_account_id;
+                END IF;
+            END;
+        ');
     }
 
     /**
@@ -151,6 +179,7 @@ return new class extends Migration {
     {
         // Drop the triggers in the reverse order of creation (optional, but good practice)
         DB::unprepared('DROP TRIGGER IF EXISTS trg_transfer_after_insert');
+        DB::unprepared('DROP TRIGGER IF EXISTS trg_transfer_after_update');
         DB::unprepared('DROP TRIGGER IF EXISTS trg_transaction_after_insert');
         DB::unprepared('DROP TRIGGER IF EXISTS trg_transaction_after_update');
     }

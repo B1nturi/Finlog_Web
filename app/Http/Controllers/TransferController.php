@@ -25,7 +25,7 @@ class TransferController extends Controller
             ->paginate(10);
 
         // Fetch Accounts for the Create/Edit Dropdowns
-        $accounts = Account::where('user_id', $userId)->get();
+        $accounts = Account::where('user_id', $userId)->get()->sortBy('account_name');
 
         return view('transfers.index', compact('transfers', 'accounts'));
     }
@@ -36,8 +36,8 @@ class TransferController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'from_account_id' => 'required|exists:accounts,account_id',
-            'to_account_id' => 'required|exists:accounts,account_id|different:from_account_id',
+            'from_account_id' => 'required|exists:accounts,id',
+            'to_account_id' => 'required|exists:accounts,id|different:from_account_id',
             'amount' => 'required|numeric|min:0.01',
             'transfer_date' => 'required|date',
             'notes' => 'nullable|string|max:255',
@@ -65,8 +65,8 @@ class TransferController extends Controller
         }
 
         $request->validate([
-            'from_account_id' => 'required|exists:accounts,account_id',
-            'to_account_id' => 'required|exists:accounts,account_id|different:from_account_id',
+            'from_account_id' => 'required|exists:accounts,id',
+            'to_account_id' => 'required|exists:accounts,id|different:from_account_id',
             'amount' => 'required|numeric|min:0.01',
             'transfer_date' => 'required|date',
             'notes' => 'nullable|string|max:255',

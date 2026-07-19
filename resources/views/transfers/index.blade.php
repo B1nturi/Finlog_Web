@@ -10,7 +10,7 @@
             notes: '' 
         },
         openEditModal(transfer) {
-            this.editingTransfer.id = transfer.transfer_id;
+            this.editingTransfer.id = transfer.id;
             this.editingTransfer.from_account_id = transfer.from_account_id;
             this.editingTransfer.to_account_id = transfer.to_account_id;
             this.editingTransfer.amount = transfer.amount;
@@ -101,7 +101,7 @@
                                             Edit
                                         </button>
                                         
-                                        <form action="{{ route('transfers.destroy', $transfer->transfer_id) }}" method="POST" class="inline-block" onsubmit="confirmDelete(event)">
+                                        <form action="{{ route('transfers.destroy', $transfer->id) }}" method="POST" class="inline-block" onsubmit="confirmDelete(event)">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 font-semibold focus:outline-none">
@@ -145,7 +145,7 @@
                         <select id="create_from_account_id" name="from_account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             <option value="">Select Origin</option>
                             @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}" {{ old('from_account_id') == $account->account_id ? 'selected' : '' }}>
+                                <option value="{{ $account->id }}" {{ old('from_account_id') == $account->id ? 'selected' : '' }}>
                                     {{ $account->account_name }}
                                 </option>
                             @endforeach
@@ -159,7 +159,7 @@
                         <select id="create_to_account_id" name="to_account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             <option value="">Select Destination</option>
                             @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}" {{ old('to_account_id') == $account->account_id ? 'selected' : '' }}>
+                                <option value="{{ $account->id }}" {{ old('to_account_id') == $account->id ? 'selected' : '' }}>
                                     {{ $account->account_name }}
                                 </option>
                             @endforeach
@@ -216,7 +216,7 @@
                         <x-input-label for="edit_from_account_id" :value="__('From Account')" />
                         <select id="edit_from_account_id" name="from_account_id" x-model="editingTransfer.from_account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}">{{ $account->account_name }}</option>
+                                <option value="{{ $account->id }}">{{ $account->account_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -226,7 +226,7 @@
                         <x-input-label for="edit_to_account_id" :value="__('To Account')" />
                         <select id="edit_to_account_id" name="to_account_id" x-model="editingTransfer.to_account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             @foreach($accounts as $account)
-                                <option value="{{ $account->account_id }}">{{ $account->account_name }}</option>
+                                <option value="{{ $account->id }}">{{ $account->account_name }}</option>
                             @endforeach
                         </select>
                     </div>
