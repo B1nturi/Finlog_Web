@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\AccountController;
-use App\Http\Controllers\CategoriesController;
-use App\Http\Controllers\TransactionController;
-use App\Http\Controllers\TransferController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Web\AccountController;
+use App\Http\Controllers\Web\CategoriesController;
+use App\Http\Controllers\Web\TransactionController;
+use App\Http\Controllers\Web\TransferController;
+use App\Http\Controllers\Web\ProfileController;
+use App\Http\Controllers\Web\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
