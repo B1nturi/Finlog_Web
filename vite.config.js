@@ -11,7 +11,7 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
-        host: true,        // accept network connections (uses localhost / ::)
+        host: '0.0.0.0',        // accept network connections (uses localhost / ::)
         port: 5173,
         cors: true,        // adds Access-Control-Allow-Origin header
         hmr: {
