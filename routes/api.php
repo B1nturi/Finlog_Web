@@ -50,7 +50,7 @@ Route::post('/login', function (Request $request) {
 });
 
 // Protected Routes (Requires Bearer Token)
-Route::middleware(['auth:sanctum'])->group(function () {
+Route::name('api.')->middleware(['auth:sanctum'])->group(function () {
 
     // Get Current User
     Route::get('/user', function (Request $request) {
