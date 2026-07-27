@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\TransferController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\MenuController;
 
 /*
 |--------------------------------------------------------------------------
@@ -56,6 +57,9 @@ Route::name('api.')->middleware(['auth:sanctum'])->group(function () {
     Route::get('/user', function (Request $request) {
         return response()->json($request->user());
     });
+
+    // Dynamic Navigation Menus <-- Added Menu Route
+    Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
 
     // Dashboard Data
     Route::get('/dashboard', DashboardController::class)->name('api.dashboard');

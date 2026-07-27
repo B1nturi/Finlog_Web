@@ -12,6 +12,7 @@ services:
             - laravel-network
     php:
         image: 'serversideup/php:8.2-fpm'
+        # user: "${UID}:${GID}"
         volumes:
             - './:/var/www/html'
         working_dir: /var/www/html
