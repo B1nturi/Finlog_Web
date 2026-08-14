@@ -159,10 +159,6 @@
                         <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Log Transactions</h2>
                         <p class="text-sm text-gray-500 mt-1">Add one or multiple transactions quickly.</p>
                     </div>
-                    <button type="button" @click="addRow()" class="inline-flex items-center px-3 py-1.5 bg-gray-100 dark:bg-gray-700 border border-transparent rounded-md text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                        Add Row
-                    </button>
                 </div>
 
                 <!-- Validation Errors Display -->
@@ -217,7 +213,7 @@
                                             <select x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category_id" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
                                                 <option value="" disabled selected>Select Category</option>
                                                 @foreach($categories as $category)
-                                                    <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                                                    <option value="{{ $category->id }}">{{ $category->category_name }} ({{ $category->transactionType->transaction_type_name }})</option>
                                                 @endforeach
                                             </select>
                                         </td>
@@ -239,6 +235,13 @@
                                 </template>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="mt-2 flex flex-col-reverse sm:flex-row justify-end gap-3">
+                        <button type="button" @click="addRow()" class="inline-flex items-center px-3 py-1.5 bg-gray-100 dark:bg-gray-700 border border-transparent rounded-md text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            Add Row
+                        </button>
                     </div>
 
                     <div class="mt-8 flex flex-col-reverse sm:flex-row justify-end gap-3">
@@ -295,7 +298,7 @@
                             <x-input-label for="edit_category_id" :value="__('Category')" />
                             <select id="edit_category_id" name="category_id" x-model="editingTransaction.category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition" required>
                                 @foreach($categories as $category)
-                                    <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                                    <option value="{{ $category->id }}">{{ $category->category_name }} ({{ $category->transactionType->transaction_type_name }})</option>
                                 @endforeach
                             </select>
                         </div>

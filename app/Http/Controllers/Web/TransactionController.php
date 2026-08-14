@@ -29,7 +29,7 @@ class TransactionController extends Controller
         // Fetch Accounts and Categories for the Create/Edit Dropdowns
         $accounts = Account::where('user_id', $userId)->get();
         // Assuming categories are global or user-specific. If global, remove the where clause.
-        $categories = Categories::where('user_id', $userId)->get();
+        $categories = Categories::with('transactionType')->where('user_id', $userId)->get();
 
         return view('transactions.index', compact('transactions', 'accounts', 'categories'));
     }
