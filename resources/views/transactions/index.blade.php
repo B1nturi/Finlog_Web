@@ -120,6 +120,7 @@
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50/50 dark:bg-gray-700/30 backdrop-blur-sm">
                             <tr>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">#</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category / Notes</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Account</th>
@@ -130,6 +131,9 @@
                         <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700/50">
                             @forelse ($transactions as $transaction)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/25 transition duration-150 group">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                                        {{ $loop->iteration }}
+                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                                         <div class="font-medium text-gray-900 dark:text-gray-100">{{ $transaction->transaction_date->format('M d') }}</div>
                                         <div class="text-xs text-gray-400">{{ $transaction->transaction_date->format('Y') }}</div>
@@ -205,11 +209,40 @@
                         </tbody>
                     </table>
                 </div>
-                @if($transactions->hasPages())
-                    <div class="px-6 py-4 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-700">
-                        {{ $transactions->links() }}
-                    </div>
-                @endif
+                <!-- Table Footer / Controls --><!-- Table Footer / Controls -->
+                <div class="px-6 py-4 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <!-- Page Size Form -->
+                    <form method="GET" action="{{ route('transactions.index') }}" class="flex items-center gap-2">
+                        <!-- Preserve current search/filter parameters when changing page size -->
+                        @foreach(request()->except(['per_page', 'page']) as $key => $value)
+                            @if(is_array($value))
+                                @foreach($value as $item)
+                                    <input type="hidden" name="{{ $key }}[]" value="{{ $item }}">
+                                @endforeach
+                            @else
+                                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                            @endif
+                        @endforeach
+
+                        <label for="per_page" class="text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                            Per page:
+                        </label>
+                        <select name="per_page" id="per_page" onchange="this.form.submit()" class="text-xs bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition-colors cursor-pointer">
+                            @foreach([10, 25, 50, 100] as $size)
+                                <option value="{{ $size }}" {{ request('per_page', 10) == $size ? 'selected' : '' }}>
+                                    {{ $size }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+
+                    <!-- Pagination Links -->
+                    @if($transactions->hasPages())
+                        <div class="w-full sm:w-auto gap-2 flex flex-wrap justify-center">
+                            {{ $transactions->appends(request()->except('page'))->links() }}
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
 
