@@ -15,19 +15,48 @@ class TransactionController extends Controller
     /**
      * Display a listing of the transactions.
      */
-    public function index()
+    public function index(Request $request)
     {
         $userId = Auth::id();
 
-        // Fetch transactions with relationships for the table
-        $transactions = Transaction::with(['account', 'category'])
-            ->where('user_id', $userId)
-            ->orderBy('transaction_date', 'desc')
+        // 1. Initialize the query for the authenticated user
+        $query = Transaction::with(['account', 'category'])
+            ->where('user_id', $userId);
+
+        // 2. Apply Search Filter (Notes, Amount, Category Name, Account Name)
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            
+            // Wrap the search OR clauses in a nested function so it doesn't break the user_id restriction
+            $query->where(function ($q) use ($search) {
+                $q->where('notes', 'like', "%{$search}%")
+                ->orWhere('amount', 'like', "%{$search}%")
+                ->orWhereHas('category', function ($categoryQuery) use ($search) {
+                    $categoryQuery->where('category_name', 'like', "%{$search}%");
+                })
+                ->orWhereHas('account', function ($accountQuery) use ($search) {
+                    $accountQuery->where('account_name', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        // 3. Apply Date Filters
+        // If from_date/to_date are missing from the request, default them to today's date
+        $fromDate = $request->input('from_date', now()->format('Y-m-d'));
+        $toDate   = $request->input('to_date', now()->format('Y-m-d'));
+
+        $query->whereDate('transaction_date', '>=', $fromDate);
+        $query->whereDate('transaction_date', '<=', $toDate);
+
+        // 4. Execute Query and keep query string for pagination links
+        $transactions = $query->orderBy('transaction_date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString(); // <--- This keeps ?search=...&from_date=... in the URL when changing pages
 
         // Fetch Accounts and Categories for the Create/Edit Dropdowns
         $accounts = Account::where('user_id', $userId)->get();
+        
         // Assuming categories are global or user-specific. If global, remove the where clause.
         $categories = Categories::with('transactionType')->where('user_id', $userId)->get();
 

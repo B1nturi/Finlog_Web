@@ -64,6 +64,56 @@
                 </div>
             @endif
 
+            <!-- ==================== FILTERS & SEARCH BAR ==================== -->
+            <div class="bg-white dark:bg-gray-800 p-4 sm:p-5 rounded-xl shadow-sm ring-1 ring-gray-200 dark:ring-gray-700">
+                <form method="GET" action="{{ route('transactions.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+    
+                    <!-- From Date Input -->
+                    <div class="lg:col-span-3 sm:col-span-1">
+                        <x-input-label for="from_date" :value="__('From Date')" class="text-xs uppercase font-semibold text-gray-500 dark:text-gray-400 mb-1" />
+                        <input type="date" name="from_date" id="from_date" value="{{ request('from_date', now()->format('Y-m-d')) }}" class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
+                    </div>
+
+                    <!-- To Date Input -->
+                    <div class="lg:col-span-3 sm:col-span-1">
+                        <x-input-label for="to_date" :value="__('To Date')" class="text-xs uppercase font-semibold text-gray-500 dark:text-gray-400 mb-1" />
+                        <input type="date" name="to_date" id="to_date" value="{{ request('to_date', now()->format('Y-m-d')) }}" class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="lg:col-span-4 sm:col-span-2">
+                        <x-input-label for="search" :value="__('Search')" class="text-xs uppercase font-semibold text-gray-500 dark:text-gray-400 mb-1" />
+                        <div class="relative rounded-md shadow-sm">
+                            <!-- Input with right padding (pr-9) and left padding (pl-3) -->
+                            <input type="text" name="search" id="search" value="{{ request('search') }}" placeholder="Search transactions, notes, categories..." class="block w-full pl-3 pr-9 text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
+                            
+                            <!-- Search Icon positioned at the right (right-0 pr-3) -->
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter & Reset Buttons -->
+                    <div class="lg:col-span-2 sm:col-span-2 flex items-center gap-2">
+                        
+                        <button type="submit" class="w-full inline-flex justify-center items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-lg font-semibold text-sm text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition">
+                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                            Filter
+                        </button>
+                        
+                        @if(request()->anyFilled(['search', 'from_date', 'to_date']))
+                            <a href="{{ route('transactions.index') }}" class="inline-flex justify-center items-center px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg font-semibold text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition" title="Clear Filters">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </a>
+                        @endif
+                    </div>
+
+                </form>
+            </div>
+
             <!-- Transactions Table -->
             <div class="bg-white dark:bg-gray-800 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 sm:rounded-xl overflow-hidden">
                 <div class="overflow-x-auto">
@@ -132,10 +182,22 @@
                                                 <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2zM10 8.5a.5.5 0 11-1 0 .5.5 0 011 0zm5 5a.5.5 0 11-1 0 .5.5 0 011 0z"></path></svg>
                                             </div>
                                             <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">No transactions found</p>
-                                            <p class="text-sm mt-1 mb-4">Keep track of your finances by logging your first transaction.</p>
-                                            <button x-data="" x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500">
-                                                + Add a Transaction
-                                            </button>
+                                            <p class="text-sm mt-1 mb-4">
+                                                @if(request()->anyFilled(['search', 'from_date', 'to_date']))
+                                                    Try adjusting your search or date filters.
+                                                @else
+                                                    Keep track of your finances by logging your first transaction.
+                                                @endif
+                                            </p>
+                                            @if(request()->anyFilled(['search', 'from_date', 'to_date']))
+                                                <a href="{{ route('transactions.index') }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500">
+                                                    Clear All Filters
+                                                </a>
+                                            @else
+                                                <button x-data="" x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500">
+                                                    + Add a Transaction
+                                                </button>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>
