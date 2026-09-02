@@ -12,8 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('transaction_types', function (Blueprint $table) {
-            $table->id('transaction_type_id');
-            $table->string('transaction_type_name', 255);
+            $table->id('id');
+            $table->string('name', 255);
+            $table->string('slug')->unique();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

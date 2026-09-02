@@ -5,6 +5,9 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use App\Models\Menu;
+use App\Models\Transaction;
+use App\Observers\TransactionObserver;
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,5 +35,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with('menus', $menus);
         });
+
+        Transaction::observe(TransactionObserver::class);
     }
 }

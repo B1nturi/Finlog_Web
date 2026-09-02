@@ -13,13 +13,17 @@ return new class extends Migration
     {
         Schema::create('categories', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users', 'id');
-            $table->string('category_name');
-            $table->foreignId('transaction_type_id')->constrained('transaction_types', 'transaction_type_id')->notNull();
+            $table->string('name');
+            $table->string('type'); // 'income' or 'expense'
+            $table->foreignUuid('parent_id')->nullable()->constrained('categories', 'id')->cascadeOnDelete();
+            $table->string('icon')->nullable();
+
+            $table->foreignUuid('user_id')->constrained('users', 'id')->cascadeOnDelete();
+
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(['user_id', 'category_name', 'deleted_at']);
+            $table->unique(['user_id', 'name', 'deleted_at']);
         });
     }
 

@@ -11,12 +11,15 @@ class Transaction extends Model
     use HasUuids, SoftDeletes;
     
     protected $fillable = [
-        'user_id',
-        'account_id',
-        'category_id',
-        'amount',
+        'user_id', 
+        'type', 
+        'amount', 
         'transaction_date',
-        'notes',
+        'account_id', 
+        'to_account_id', 
+        'category_id', 
+        'contact_id', 
+        'notes'
     ];
 
     protected $casts = [
