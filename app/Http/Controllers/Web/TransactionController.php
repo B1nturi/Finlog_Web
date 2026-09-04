@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
-use App\Models\Categories;
+use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,7 +56,7 @@ class TransactionController extends Controller
             ->withQueryString();
 
         $accounts = Account::where('user_id', $userId)->get();
-        $categories = Categories::with('transactionType')->where('user_id', $userId)->get();
+        $categories = Category::with('transactionType')->where('user_id', $userId)->get();
 
         return view('transactions.index', compact('transactions', 'accounts', 'categories'));
     }

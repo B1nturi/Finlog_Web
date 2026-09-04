@@ -8,7 +8,7 @@ use App\Models\User;
 
 // Use the newly created API controllers instead of the Web controllers
 use App\Http\Controllers\Api\AccountController;
-use App\Http\Controllers\Api\CategoriesController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\TransferController;
 use App\Http\Controllers\Api\DashboardController;
@@ -66,7 +66,7 @@ Route::name('api.')->middleware(['auth:sanctum'])->group(function () {
 
     // Resources (Automatically wires up index, store, update, destroy)
     Route::apiResource('accounts', AccountController::class);
-    Route::apiResource('categories', CategoriesController::class);
+    Route::apiResource('categories', CategoryController::class);
     Route::apiResource('transactions', TransactionController::class);
     Route::apiResource('transfers', TransferController::class);
 

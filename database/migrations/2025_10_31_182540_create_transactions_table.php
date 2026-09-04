@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('transactions', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained('users', 'id')->cascadeOnDelete();
-            $table->string('type')->index(); // income, expense, transfer, borrow, lend, repay, collect
+            $table->foreignId('transaction_type_id')->constrained('transaction_types', 'id');
             $table->decimal('amount', 18, 4);
             $table->date('transaction_date');
 

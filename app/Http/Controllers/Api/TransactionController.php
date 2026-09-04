@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Transaction;
 use App\Models\Account;
-use App\Models\Categories;
+use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +28,7 @@ class TransactionController extends Controller
 
         // Fetch Accounts and Categories to populate frontend dropdowns
         $accounts = Account::where('user_id', $userId)->get();
-        $categories = Categories::where('user_id', $userId)->get();
+        $categories = Category::where('user_id', $userId)->get();
 
         return response()->json([
             'transactions' => $transactions,

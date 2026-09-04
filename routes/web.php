@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\AccountController;
-use App\Http\Controllers\Web\CategoriesController;
+use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\TransactionController;
 use App\Http\Controllers\Web\TransferController;
 use App\Http\Controllers\Web\ProfileController;
@@ -18,7 +18,7 @@ Route::get('/dashboard', DashboardController::class)
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('accounts', AccountController::class)->except(['create', 'edit']);
-    Route::resource('categories', CategoriesController::class)->except(['create', 'edit']);
+    Route::resource('categories', CategoryController::class)->except(['create', 'edit']);
     Route::resource('transactions', TransactionController::class)->except(['create', 'edit']);
     Route::resource('transfers', TransferController::class)->except(['create', 'edit']);
 });

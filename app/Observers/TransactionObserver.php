@@ -2,8 +2,9 @@
 
 namespace App\Observers;
 
-use App\Models\Transaction;
 use App\Models\Account;
+use App\Models\Transaction;
+use App\Models\TransactionType;
 use Illuminate\Support\Facades\DB;
 
 class TransactionObserver
@@ -15,16 +16,31 @@ class TransactionObserver
 
     public function updated(Transaction $transaction): void
     {
-        DB::transaction(function () use ($transaction) {
-            $this->reverseBalanceChanges($transaction->getOriginal());
+        if ($transaction->wasChanged(['amount', 'account_id', 'to_account_id', 'transaction_type_id'])) {
+            DB::transaction(function () use ($transaction) {
+                $this->reverseBalanceChanges(
+                    $transaction->getOriginal('amount'),
+                    $transaction->getOriginal('transaction_type_id'),
+                    $transaction->getOriginal('account_id'),
+                    $transaction->getOriginal('to_account_id')
+                );
 
-            $this->applyBalanceChanges($transaction);
-        });
+                $this->applyBalanceChanges($transaction);
+            });
+        }
     }
 
     public function deleted(Transaction $transaction): void
     {
-        $this->reverseBalanceChanges($transaction->getAttributes());
+        // Only reverse if the transaction wasn't already permanently deleted
+        if (! $transaction->isForceDeleting()) {
+            $this->reverseBalanceChanges(
+                $transaction->amount,
+                $transaction->transaction_type_id,
+                $transaction->account_id,
+                $transaction->to_account_id
+            );
+        }
     }
 
     public function restored(Transaction $transaction): void
@@ -32,73 +48,42 @@ class TransactionObserver
         $this->applyBalanceChanges($transaction);
     }
 
-    /**
-     * Apply transaction impact to account balances.
-     */
     private function applyBalanceChanges(Transaction $transaction): void
     {
-        $amount = $transaction->amount;
+        DB::transaction(function () use ($transaction) {
+            $operation = $transaction->transactionType->operation;
+            $amount = $transaction->amount;
 
-        switch ($transaction->type) {
-
-            case 'income':
-            case 'borrow':
-            case 'collect':
-                Account::where('id', $transaction->account_id)
-                    ->increment('balance', $amount);
-                break;
-
-            case 'expense':
-            case 'lend':
-            case 'repay':
-                Account::where('id', $transaction->account_id)
-                    ->decrement('balance', $amount);
-                break;
-
-            case 'transfer':
-                Account::where('id', $transaction->account_id)
-                    ->decrement('balance', $amount);
+            if ($operation === 'add') {
+                Account::where('id', $transaction->account_id)->increment('balance', $amount);
+            } elseif ($operation === 'subtract') {
+                Account::where('id', $transaction->account_id)->decrement('balance', $amount);
+            } elseif ($operation === 'transfer') {
+                Account::where('id', $transaction->account_id)->decrement('balance', $amount);
 
                 if ($transaction->to_account_id) {
-                    Account::where('id', $transaction->to_account_id)
-                        ->increment('balance', $amount);
+                    Account::where('id', $transaction->to_account_id)->increment('balance', $amount);
                 }
-                break;
-        }
+            }
+        });
     }
 
-    /**
-     * Reverse transaction impact from account balances.
-     */
-    private function reverseBalanceChanges(array $data): void
+    private function reverseBalanceChanges($amount, $typeId, $accountId, $toAccountId = null): void
     {
-        $amount = $data['amount'];
+        DB::transaction(function () use ($amount, $typeId, $accountId, $toAccountId) {
+            $operation = TransactionType::where('id', $typeId)->value('operation');
 
-        switch ($data['type']) {
+            if ($operation === 'add') {
+                Account::where('id', $accountId)->decrement('balance', $amount);
+            } elseif ($operation === 'subtract') {
+                Account::where('id', $accountId)->increment('balance', $amount);
+            } elseif ($operation === 'transfer') {
+                Account::where('id', $accountId)->increment('balance', $amount);
 
-            case 'income':
-            case 'borrow':
-            case 'collect':
-                Account::where('id', $data['account_id'])
-                    ->decrement('balance', $amount);
-                break;
-
-            case 'expense':
-            case 'lend':
-            case 'repay':
-                Account::where('id', $data['account_id'])
-                    ->increment('balance', $amount);
-                break;
-
-            case 'transfer':
-                Account::where('id', $data['account_id'])
-                    ->increment('balance', $amount);
-
-                if (!empty($data['to_account_id'])) {
-                    Account::where('id', $data['to_account_id'])
-                        ->decrement('balance', $amount);
+                if ($toAccountId) {
+                    Account::where('id', $toAccountId)->decrement('balance', $amount);
                 }
-                break;
-        }
+            }
+        });
     }
 }

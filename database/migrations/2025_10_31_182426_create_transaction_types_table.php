@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('transaction_types', function (Blueprint $table) {
             $table->id('id');
             $table->string('name', 255);
-            $table->string('slug')->unique();
+            $table->enum('operation', ['add', 'subtract', 'transfer']);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
