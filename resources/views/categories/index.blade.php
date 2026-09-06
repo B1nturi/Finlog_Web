@@ -1,11 +1,13 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingCategory: { id: null, name: '', type: '' },
+        editingCategory: { id: null, name: '', type: '', icon: '', parent_id: '' },
         openEditModal(category) {
             this.editingCategory.id = category.id;
             this.editingCategory.name = category.name;
             this.editingCategory.type = category.type;
+            this.editingCategory.icon = category.icon || '';
+            this.editingCategory.parent_id = category.parent_id || '';
             $dispatch('open-modal', 'edit-category-modal');
         }
     }">
@@ -42,40 +44,40 @@
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Category Name
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Type
-                                </th>
-                                <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                    Actions
-                                </th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Icon</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category Name</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Parent</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
+                                <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                             @forelse ($categories as $category)
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/25 transition duration-150">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                                        {{ $category->icon ?? '-' }}
+                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
                                             {{ $category->name }}
                                         </div>
                                     </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                                        <!-- Utilizes the parent() relationship from your model -->
+                                        {{ $category->parent ? $category->parent->name : 'None' }}
+                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <!-- Dynamically showing Transaction Type Enum -->
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $category->type === 'income' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }}">
                                             {{ ucfirst($category->type) }}
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <!-- Edit Button -->
                                         <button 
                                             @click="openEditModal({{ json_encode($category) }})"
                                             class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 font-semibold mr-4 focus:outline-none">
                                             Edit
                                         </button>
                                         
-                                        <!-- Delete Form -->
                                         <form action="{{ route('categories.destroy', $category->id) }}" method="POST" class="inline-block" onsubmit="return confirm('Are you sure you want to delete this category?');">
                                             @csrf
                                             @method('DELETE')
@@ -87,7 +89,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="3" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                                    <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                                         No categories found. Add one above!
                                     </td>
                                 </tr>
@@ -105,7 +107,7 @@
         </div>
 
         <!-- ==================== CREATE CATEGORY MODAL ==================== -->
-        <x-modal name="create-category-modal" :show="$errors->has('name') || $errors->has('type')" focusable>
+        <x-modal name="create-category-modal" :show="$errors->any()" focusable>
             <div class="p-6">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
                     {{ __('Create New Category') }}
@@ -133,6 +135,27 @@
                             <option value="expense" {{ old('type') === 'expense' ? 'selected' : '' }}>Expense</option>
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
+                    </div>
+                    
+                    <!-- Icon String -->
+                    <div>
+                        <x-input-label for="create_icon" :value="__('Icon (Optional)')" />
+                        <x-text-input id="create_icon" name="icon" type="text" class="mt-1 block w-full" :value="old('icon')" placeholder="e.g., fa-solid fa-cart-shopping" />
+                        <x-input-error :messages="$errors->get('icon')" class="mt-2" />
+                    </div>
+
+                    <!-- Parent Category Select -->
+                    <div>
+                        <x-input-label for="create_parent_id" :value="__('Parent Category (Optional)')" />
+                        <select id="create_parent_id" name="parent_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                            <option value="">None (Root Category)</option>
+                            @foreach($categories as $parentOption)
+                                <option value="{{ $parentOption->id }}" {{ old('parent_id') == $parentOption->id ? 'selected' : '' }}>
+                                    {{ $parentOption->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('parent_id')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -168,7 +191,7 @@
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
 
-                    <!-- Type Enum Select (x-model binding) -->
+                    <!-- Type Enum Select -->
                     <div>
                         <x-input-label for="edit_type" :value="__('Type')" />
                         <select id="edit_type" name="type" x-model="editingCategory.type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
@@ -176,6 +199,28 @@
                             <option value="expense">Expense</option>
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
+                    </div>
+                    
+                    <!-- Icon String -->
+                    <div>
+                        <x-input-label for="edit_icon" :value="__('Icon (Optional)')" />
+                        <x-text-input id="edit_icon" name="icon" type="text" class="mt-1 block w-full" x-model="editingCategory.icon" />
+                        <x-input-error :messages="$errors->get('icon')" class="mt-2" />
+                    </div>
+
+                    <!-- Parent Category Select -->
+                    <div>
+                        <x-input-label for="edit_parent_id" :value="__('Parent Category (Optional)')" />
+                        <select id="edit_parent_id" name="parent_id" x-model="editingCategory.parent_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                            <option value="">None (Root Category)</option>
+                            @foreach($categories as $parentOption)
+                                <!-- Alpine x-show prevents a user from selecting a category as its own parent visually -->
+                                <option value="{{ $parentOption->id }}" x-show="editingCategory.id !== '{{ $parentOption->id }}'">
+                                    {{ $parentOption->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('parent_id')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">

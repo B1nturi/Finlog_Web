@@ -14,8 +14,8 @@ class Category extends Model
         'name',
         'type',
         'icon',
-        'user_id',
         'parent_id',
+        'user_id'
     ];
 
     public function parent()

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Category;
-use App\Models\TransactionType;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 
@@ -21,9 +20,7 @@ class CategoryController extends Controller
         // but often they are distinct. I will just fetch all for now.
         $categories = Category::where('user_id', Auth::id())->orderBy('created_at', 'desc')->paginate(10);
 
-        $transactionTypes = TransactionType::all();
-
-        return view('categories.index', compact('categories', 'transactionTypes'));
+        return view('categories.index', compact('categories'));
     }
 
     /**
@@ -31,17 +28,30 @@ class CategoryController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'category_name' => ['required', 'string', 'max:255', 
-                Rule::unique('categories', 'category_name')->where('user_id', Auth::id())->whereNull('deleted_at'),],
-            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
+        $validated = $request->validate([
+            'name' => [
+                'required', 
+                'string', 
+                'max:255', 
+                Rule::unique('categories', 'name')
+                    ->where('user_id', Auth::id())
+                    ->whereNull('deleted_at'),
+            ],
+
+            'type' => ['required', 'string', 'max:50'], 
+            
+            'icon' => ['nullable', 'string', 'max:255'],
+            'parent_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('categories', 'id')->where('user_id', Auth::id()),
+            ],
         ]);
 
-        Category::create([
-            'user_id' => Auth::id(),
-            'category_name' => $request->category_name,
-            'transaction_type_id' => $request->transaction_type_id,
-        ]);
+        // Attach the authenticated user's ID
+        $validated['user_id'] = Auth::id();
+
+        Category::create($validated);
 
         return redirect()->route('categories.index')
             ->with('status', 'Category created successfully!');
@@ -52,23 +62,37 @@ class CategoryController extends Controller
      */
     public function update(Request $request, Category $category)
     {
+        // 1. Authorization: Ensure the user owns this category
         if ($category->user_id !== Auth::id()) {
-            abort(403);
+            abort(403, 'Unauthorized action.');
         }
 
-        $request->validate([
-            'category_name' => [
+        // 2. Validation
+        $validated = $request->validate([
+            'name' => [
                 'required', 
                 'string', 
                 'max:255', 
-                // Ignore current category ID for unique check using custom primary key
-                Rule::unique('categories', 'category_name')->ignore($category->id, 'id')->where('user_id', Auth::id())->whereNull('deleted_at')
+                Rule::unique('categories', 'name')
+                    ->ignore($category->id)
+                    ->where('user_id', Auth::id())
+                    ->whereNull('deleted_at')
             ],
-            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
+            'type' => ['required', 'string', 'max:50'],
+            'icon' => ['nullable', 'string', 'max:255'],
+            'parent_id' => [
+                'nullable',
+                'uuid', 
+                // Ensure the parent exists and belongs to this user
+                Rule::exists('categories', 'id')->where('user_id', Auth::id()),
+                Rule::notIn([$category->id]),
+            ],
         ]);
 
-        $category->update($request->only('category_name', 'transaction_type_id'));
+        // 3. Update the category using the validated array directly
+        $category->update($validated);
 
+        // 4. Redirect with success message
         return redirect()->route('categories.index')
             ->with('status', 'Category updated successfully!');
     }
@@ -78,6 +102,20 @@ class CategoryController extends Controller
      */
     public function destroy(Category $category)
     {
+        // 1. Authorization: Ensure the user owns this category
+        if ($category->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // 2. Handle subcategories (Children)
+        // Since this model uses SoftDeletes, deleting the parent will leave children orphaned.
+        // Uncomment the line below if you want to soft-delete all children when the parent is deleted:
+        // $category->children()->delete();
+        
+        // Alternatively, if you want to keep the children but move them to the root level:
+        $category->children()->update(['parent_id' => null]);
+
+        // 3. Soft delete the category itself
         $category->delete();
 
         return redirect()->route('categories.index')
