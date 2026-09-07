@@ -1,10 +1,10 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingAccount: { id: null, account_name: '', balance: '' },
+        editingAccount: { id: null, name: '', balance: '' },
         openEditModal(account) {
             this.editingAccount.id = account.id;
-            this.editingAccount.account_name = account.account_name;
+            this.editingAccount.name = account.name;
             this.editingAccount.balance = account.balance;
             $dispatch('open-modal', 'edit-account-modal');
         }
@@ -58,7 +58,7 @@
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/25 transition duration-150">
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                            {{ $account->account_name }}
+                                            {{ $account->name }}
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -104,7 +104,7 @@
         </div>
 
         <!-- ==================== CREATE ACCOUNT MODAL ==================== -->
-        <x-modal name="create-account-modal" :show="$errors->has('account_name') || $errors->has('balance')" focusable>
+        <x-modal name="create-account-modal" :show="$errors->has('name') || $errors->has('balance')" focusable>
             <div class="p-6">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
                     {{ 'Create New Account' }}
@@ -119,8 +119,8 @@
 
                     <div>
                         <x-input-label for="create_account_name" :value="__('Account Name')" />
-                        <x-text-input id="create_account_name" name="account_name" type="text" class="mt-1 block w-full" :value="old('account_name')" required autofocus placeholder="e.g., Cash Wallet" />
-                        <x-input-error :messages="$errors->get('account_name')" class="mt-2" />
+                        <x-text-input id="create_account_name" name="name" type="text" class="mt-1 block w-full" :value="old('name')" required autofocus placeholder="e.g., Cash Wallet" />
+                        <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
 
                     <div>
@@ -161,8 +161,8 @@
                     <div>
                         <x-input-label for="edit_account_name" :value="__('Account Name')" />
                         <!-- x-model binds this input to the Alpine data -->
-                        <x-text-input id="edit_account_name" name="account_name" type="text" class="mt-1 block w-full" x-model="editingAccount.account_name" required />
-                        <x-input-error :messages="$errors->get('account_name')" class="mt-2" />
+                        <x-text-input id="edit_account_name" name="name" type="text" class="mt-1 block w-full" x-model="editingAccount.name" required />
+                        <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
 
                     <div>

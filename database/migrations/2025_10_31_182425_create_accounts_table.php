@@ -14,10 +14,12 @@ return new class extends Migration
         Schema::create('accounts', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained('users', 'id')->cascadeOnDelete();
-            $table->string('account_name');
+            $table->string('name');
             $table->decimal('balance', 18, 4)->default(0);
             $table->timestamps();
             $table->softDeletes();
+
+            $table->unique(['user_id', 'name', 'deleted_at']);
         });
     }
 

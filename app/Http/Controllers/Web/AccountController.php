@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -33,13 +34,20 @@ class AccountController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'account_name' => 'required|string|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('accounts', 'name')
+                    ->where('user_id', Auth::id())
+                    ->whereNull('deleted_at')
+            ],
             'balance' => 'required|numeric|min:0',
         ]);
 
         Account::create([
             'user_id' => Auth::id(),
-            'account_name' => $request->account_name,
+            'name' => $request->name,
             'balance' => $request->balance,
         ]);
 
@@ -57,11 +65,19 @@ class AccountController extends Controller
         }
 
         $request->validate([
-            'account_name' => 'required|string|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('accounts', 'name')
+                    ->ignore($account->id)
+                    ->where('user_id', Auth::id())
+                    ->whereNull('deleted_at')
+            ],
             'balance' => 'required|numeric|min:0',
         ]);
 
-        $account->update($request->only('account_name', 'balance'));
+        $account->update($request->only('name', 'balance'));
 
         return redirect()->route('accounts.index')
             ->with('status', 'Account updated successfully!');
