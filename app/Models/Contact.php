@@ -10,4 +10,9 @@ class Contact extends Model
 {
     use HasUuids, SoftDeletes;
     protected $fillable = ['user_id', 'name', 'contact_type', 'phone'];
+    
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 }

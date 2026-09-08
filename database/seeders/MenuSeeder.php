@@ -64,5 +64,12 @@ class MenuSeeder extends Seeder
             'parent_id' => $setupHeader->id,
             'order' => 2,
         ]);
+
+        Menu::create([
+            'name' => 'Contacts',
+            'route' => 'contacts.index',
+            'parent_id' => $setupHeader->id,
+            'order' => 3,
+        ]);
     }
 }
