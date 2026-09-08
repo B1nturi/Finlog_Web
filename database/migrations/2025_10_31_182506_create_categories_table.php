@@ -12,13 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('categories', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->id()->primary();
             $table->string('name');
             $table->enum('type', ['income', 'expense']);
-            $table->foreignUuid('parent_id')->nullable()->constrained('categories', 'id')->cascadeOnDelete();
+            $table->foreignId('parent_id')->nullable()->constrained('categories', 'id')->cascadeOnDelete();
             $table->string('icon')->nullable();
 
-            $table->foreignUuid('user_id')->constrained('users', 'id')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users', 'id')->cascadeOnDelete();
 
             $table->timestamps();
             $table->softDeletes();

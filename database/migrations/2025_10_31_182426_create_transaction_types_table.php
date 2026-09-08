@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('transaction_types', function (Blueprint $table) {
-            $table->id('id');
+            $table->id()->primary();
             $table->string('name', 255);
             $table->enum('operation', ['add', 'subtract', 'transfer']);
             $table->boolean('is_active')->default(true);

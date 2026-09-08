@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('contacts', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
+            $table->id()->primary();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->string('name'); 
             $table->string('contact_type')->default('person'); // person, bank, business
             $table->string('phone')->nullable();
