@@ -8,7 +8,6 @@ class TransactionType extends Model
 {
     protected $fillable = [
         'name',
-        'operation',
-        'is_active'
+        'operation'
     ];
 }

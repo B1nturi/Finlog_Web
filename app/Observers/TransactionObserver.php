@@ -60,10 +60,7 @@ class TransactionObserver
                 Account::where('id', $transaction->account_id)->decrement('balance', $amount);
             } elseif ($operation === 'transfer') {
                 Account::where('id', $transaction->account_id)->decrement('balance', $amount);
-
-                if ($transaction->to_account_id) {
-                    Account::where('id', $transaction->to_account_id)->increment('balance', $amount);
-                }
+                Account::where('id', $transaction->to_account_id)->increment('balance', $amount);
             }
         });
     }

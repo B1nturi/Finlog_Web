@@ -14,38 +14,38 @@ class TransactionTypeSeeder extends Seeder
     {
         // Create transaction types
         TransactionType::create([
-            'id' => 1,
             'name' => 'Income',
+            'operation' => 'add'
         ]);
 
         TransactionType::create([
-            'id' => 2,
             'name' => 'Expense',
+            'operation' => 'subtract'
         ]);
 
         TransactionType::create([
-            'id' => 3,
             'name' => 'Transfer',
+            'operation' => 'transfer'
         ]);
 
         TransactionType::create([
-            'id' => 4,
             'name' => 'Borrow',
+            'operation' => 'add'
         ]);
 
         TransactionType::create([
-            'id' => 5,
             'name' => 'Lend',
+            'operation' => 'subtract'
         ]);
 
         TransactionType::create([
-            'id' => 6,
             'name' => 'Repay',
+            'operation' => 'subtract'
         ]);
 
         TransactionType::create([
-            'id' => 7,
             'name' => 'Collect',
+            'operation' => 'add'
         ]);
 
     }

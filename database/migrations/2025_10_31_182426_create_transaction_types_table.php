@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id()->primary();
             $table->string('name', 255);
             $table->enum('operation', ['add', 'subtract', 'transfer']);
-            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }
