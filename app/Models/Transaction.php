@@ -12,7 +12,7 @@ class Transaction extends Model
     
     protected $fillable = [
         'user_id', 
-        'type', 
+        'transaction_type_id', 
         'amount', 
         'transaction_date',
         'account_id', 
@@ -50,5 +50,10 @@ class Transaction extends Model
     public function category()
     {
         return $this->belongsTo(Category::class, 'category_id');
+    }
+
+    public function contact()
+    {
+        return $this->belongsTo(Contact::class, 'contact_id');
     }
 }

@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('transaction_types', function (Blueprint $table) {
             $table->id()->primary();
-            $table->string('name', 255);
+            $table->string('name', 255)->unique();
             $table->enum('operation', ['add', 'subtract', 'transfer']);
             $table->timestamps();
         });

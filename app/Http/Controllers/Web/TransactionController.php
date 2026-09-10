@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\Contact;
 use App\Models\Transaction;
+use App\Models\TransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ class TransactionController extends Controller
     {
         $userId = Auth::id();
 
-        $query = Transaction::with(['account', 'category'])
+        $query = Transaction::with(['account', 'toAccount', 'category', 'transactionType', 'contact'])
             ->where('user_id', $userId);
 
         // Apply Search Filter
@@ -43,11 +45,13 @@ class TransactionController extends Controller
         }
 
         // Apply Date Filters conditionally
-        $fromDate = $request->input('from_date', now()->format('Y-m-d'));
-        $toDate   = $request->input('to_date', now()->format('Y-m-d'));
+        if ($request->filled('from_date')) {
+            $query->whereDate('transaction_date', '>=', $request->input('from_date'));
+        }
 
-        $query->whereDate('transaction_date', '>=', $fromDate);
-        $query->whereDate('transaction_date', '<=', $toDate);
+        if ($request->filled('to_date')) {
+            $query->whereDate('transaction_date', '<=', $request->input('to_date'));
+        }
 
         $perPage = $request->input('per_page', 10);
         $transactions = $query->orderBy('transaction_date', 'desc')
@@ -57,8 +61,10 @@ class TransactionController extends Controller
 
         $accounts = Account::where('user_id', $userId)->get();
         $categories = Category::with('transactionType')->where('user_id', $userId)->get();
+        $transactionTypes = TransactionType::all();
+        $contacts = Contact::where('user_id', $userId)->get();
 
-        return view('transactions.index', compact('transactions', 'accounts', 'categories'));
+        return view('transactions.index', compact('transactions', 'accounts', 'categories', 'transactionTypes', 'contacts'));
     }
 
     /**
@@ -70,13 +76,23 @@ class TransactionController extends Controller
 
         $validated = $request->validate([
             'transactions' => 'required|array|min:1',
+            'transactions.*.transaction_type_id' => 'required|exists:transaction_types,id',
             'transactions.*.account_id' => [
                 'required',
                 Rule::exists('accounts', 'id')->where('user_id', $userId),
             ],
+            'transactions.*.to_account_id' => [
+                'nullable',
+                'different:transactions.*.account_id',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
             'transactions.*.category_id' => [
-                'required',
+                'nullable',
                 Rule::exists('categories', 'id')->where('user_id', $userId),
+            ],
+            'transactions.*.contact_id' => [
+                'nullable',
+                Rule::exists('contacts', 'id')->where('user_id', $userId),
             ],
             'transactions.*.amount' => 'required|numeric|min:0.01',
             'transactions.*.transaction_date' => 'required|date',
@@ -87,8 +103,11 @@ class TransactionController extends Controller
             foreach ($validated['transactions'] as $tx) {
                 Transaction::create([
                     'user_id' => $userId,
+                    'transaction_type_id' => $tx['transaction_type_id'],
                     'account_id' => $tx['account_id'],
-                    'category_id' => $tx['category_id'],
+                    'to_account_id' => $tx['to_account_id'] ?? null,
+                    'category_id' => $tx['category_id'] ?? null,
+                    'contact_id' => $tx['contact_id'] ?? null,
                     'amount' => $tx['amount'],
                     'transaction_date' => $tx['transaction_date'],
                     'notes' => $tx['notes'] ?? null,
@@ -112,13 +131,23 @@ class TransactionController extends Controller
         $userId = Auth::id();
 
         $validated = $request->validate([
+            'transaction_type_id' => 'required|exists:transaction_types,id',
             'account_id' => [
                 'required',
                 Rule::exists('accounts', 'id')->where('user_id', $userId),
             ],
+            'to_account_id' => [
+                'nullable',
+                'different:account_id',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
             'category_id' => [
-                'required',
+                'nullable',
                 Rule::exists('categories', 'id')->where('user_id', $userId),
+            ],
+            'contact_id' => [
+                'nullable',
+                Rule::exists('contacts', 'id')->where('user_id', $userId),
             ],
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
