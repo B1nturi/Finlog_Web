@@ -131,8 +131,8 @@
                         <x-input-label for="create_type" :value="__('Type')" />
                         <select id="create_type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             <option value="" disabled selected>Select a type...</option>
-                            <option value="income" {{ old('type') === 'income' ? 'selected' : '' }}>Income</option>
-                            <option value="expense" {{ old('type') === 'expense' ? 'selected' : '' }}>Expense</option>
+                            <option value="Income" {{ old('type') === 'Income' ? 'selected' : '' }}>Income</option>
+                            <option value="Expense" {{ old('type') === 'Expense' ? 'selected' : '' }}>Expense</option>
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
                     </div>
@@ -195,8 +195,8 @@
                     <div>
                         <x-input-label for="edit_type" :value="__('Type')" />
                         <select id="edit_type" name="type" x-model="editingCategory.type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
-                            <option value="income">Income</option>
-                            <option value="expense">Expense</option>
+                            <option value="Income">Income</option>
+                            <option value="Expense">Expense</option>
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
                     </div>
