@@ -27,15 +27,11 @@
                     </h2>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Manage and track your financial activity.</p>
                 </div>
-                <button 
-                    x-data=""
-                    x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')"
+                <a href="{{ route('transactions.create') }}" 
                     class="inline-flex items-center justify-center px-4 py-2 bg-indigo-600 border border-transparent rounded-lg font-semibold text-sm text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-all ease-in-out duration-200">
-                    <svg class="w-5 h-5 mr-2 -ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                    </svg>
-                    Add Transactions
-                </button>
+                    <svg class="w-5 h-5 mr-2 -ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                    Add Transaction
+                </a>
             </div>
         </x-slot>
 
@@ -141,11 +137,20 @@
                                     <td class="px-6 py-4">
                                         <div class="flex flex-col">
                                             <span class="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                                                <div class="w-2 h-2 rounded-full bg-indigo-400"></div>
-                                                {{ $transaction->category->category_name ?? 'Uncategorized' }}
+                                                @if($transaction->category?->icon)
+                                                    <span>{{ $transaction->category->icon }}</span>
+                                                @else
+                                                    <div class="w-2 h-2 rounded-full bg-indigo-400"></div>
+                                                @endif
+                                                
+                                                {{-- Shows "Parent > Child" if child category --}}
+                                                @if($transaction->category?->parent)
+                                                    <span class="text-xs text-gray-400 font-normal">{{ $transaction->category->parent->name }} &rsaquo;</span>
+                                                @endif
+                                                {{ $transaction->category->name ?? 'Uncategorized' }}
                                             </span>
                                             @if($transaction->notes)
-                                                <span class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs mt-1 ml-4">
+                                                <span class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs mt-1">
                                                     {{ $transaction->notes }}
                                                 </span>
                                             @endif
@@ -198,9 +203,9 @@
                                                     Clear All Filters
                                                 </a>
                                             @else
-                                                <button x-data="" x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500">
+                                                <a href="{{ route('transactions.create') }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500">
                                                     + Add a Transaction
-                                                </button>
+                                                </a>
                                             @endif
                                         </div>
                                     </td>
@@ -246,110 +251,6 @@
             </div>
         </div>
 
-        <!-- ==================== BULK CREATE TRANSACTION MODAL ==================== -->
-        <x-modal name="create-transaction-modal" :show="$errors->any()" focusable maxWidth="5xl">
-            <div class="p-6 sm:p-8" x-data="bulkTransactionForm()">
-                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-6 gap-4">
-                    <div>
-                        <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Log Transactions</h2>
-                        <p class="text-sm text-gray-500 mt-1">Add one or multiple transactions quickly.</p>
-                    </div>
-                </div>
-
-                <!-- Validation Errors Display -->
-                @if ($errors->any())
-                    <div class="mb-6 bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded-r-lg">
-                        <div class="flex">
-                            <div class="flex-shrink-0">
-                                <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" /></svg>
-                            </div>
-                            <div class="ml-3">
-                                <h3 class="text-sm font-medium text-red-800 dark:text-red-300">There were errors with your submission</h3>
-                                <ul class="mt-2 text-sm text-red-700 dark:text-red-400 list-disc list-inside">
-                                    @foreach ($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                @endif
-
-                <form method="POST" action="{{ route('transactions.store') }}">
-                    @csrf
-                    
-                    <div class="overflow-x-auto -mx-6 sm:mx-0 px-6 sm:px-0">
-                        <table class="min-w-full text-left border-collapse border-spacing-y-2">
-                            <thead>
-                                <tr>
-                                    <th class="pb-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Date</th>
-                                    <th class="pb-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Account</th>
-                                    <th class="pb-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Category</th>
-                                    <th class="pb-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Amount</th>
-                                    <th class="pb-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Notes</th>
-                                    <th class="pb-3"></th>
-                                </tr>
-                            </thead>
-                            <tbody class="space-y-2">
-                                <template x-for="(row, index) in rows" :key="index">
-                                    <tr class="group">
-                                        <td class="py-2 pr-2 align-top">
-                                            <input type="date" x-bind:name="'transactions[' + index + '][transaction_date]'" x-model="row.transaction_date" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
-                                        </td>
-                                        <td class="py-2 pr-2 align-top">
-                                            <select x-bind:name="'transactions[' + index + '][account_id]'" x-model="row.account_id" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
-                                                <option value="" disabled selected>Select Account</option>
-                                                @foreach($accounts as $account)
-                                                    <option value="{{ $account->id }}">{{ $account->account_name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </td>
-                                        <td class="py-2 pr-2 align-top">
-                                            <select x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category_id" required class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
-                                                <option value="" disabled selected>Select Category</option>
-                                                @foreach($categories as $category)
-                                                    <option value="{{ $category->id }}">{{ $category->category_name }} ({{ $category->transactionType->transaction_type_name }})</option>
-                                                @endforeach
-                                            </select>
-                                        </td>
-                                        <td class="py-2 pr-2 align-top relative">
-                                            <div class="absolute inset-y-0 left-0 pl-3 pt-2 flex items-center pointer-events-none text-gray-500">
-                                                <span class="text-sm pb-3">$</span>
-                                            </div>
-                                            <input type="number" step="0.01" x-bind:name="'transactions[' + index + '][amount]'" x-model="row.amount" placeholder="0.00" required class="block w-full pl-7 text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
-                                        </td>
-                                        <td class="py-2 pr-2 align-top">
-                                            <input type="text" x-bind:name="'transactions[' + index + '][notes]'" x-model="row.notes" placeholder="Optional notes" class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
-                                        </td>
-                                        <td class="py-2 text-right align-top pt-3">
-                                            <button type="button" @click="removeRow(index)" x-show="rows.length > 1" class="text-gray-400 hover:text-red-500 transition-colors p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20" title="Remove Row">
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="mt-2 flex flex-col-reverse sm:flex-row justify-end gap-3">
-                        <button type="button" @click="addRow()" class="inline-flex items-center px-3 py-1.5 bg-gray-100 dark:bg-gray-700 border border-transparent rounded-md text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                            Add Row
-                        </button>
-                    </div>
-
-                    <div class="mt-8 flex flex-col-reverse sm:flex-row justify-end gap-3">
-                        <x-secondary-button x-on:click="$dispatch('close')" class="w-full sm:w-auto justify-center">Cancel</x-secondary-button>
-                        <x-primary-button class="w-full sm:w-auto justify-center">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                            Save All Transactions
-                        </x-primary-button>
-                    </div>
-                </form>
-            </div>
-        </x-modal>
-
         <!-- ==================== EDIT TRANSACTION MODAL ==================== -->
         <x-modal name="edit-transaction-modal" focusable maxWidth="xl">
             <div class="p-6 sm:p-8">
@@ -391,9 +292,17 @@
                         </div>
                         <div>
                             <x-input-label for="edit_category_id" :value="__('Category')" />
-                            <select id="edit_category_id" name="category_id" x-model="editingTransaction.category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition" required>
+                            <select x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category_id" class="block w-full text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg shadow-sm transition">
+                                <option value="" disabled selected>Select Category</option>
                                 @foreach($categories as $category)
-                                    <option value="{{ $category->id }}">{{ $category->category_name }} ({{ $category->transactionType->transaction_type_name }})</option>
+                                    <option value="{{ $category->id }}">
+                                        {{ $category->icon ? $category->icon . ' ' : '' }}{{ $category->name }} ({{ $category->type }})
+                                    </option>
+                                    @foreach($category->children as $child)
+                                        <option value="{{ $child->id }}">
+                                            &nbsp;&nbsp;&mdash; {{ $child->icon ? $child->icon . ' ' : '' }}{{ $child->name }} ({{ $child->type }})
+                                        </option>
+                                    @endforeach
                                 @endforeach
                             </select>
                         </div>

@@ -43,7 +43,6 @@ class CategoryController extends Controller
             'icon' => ['nullable', 'string', 'max:255'],
             'parent_id' => [
                 'nullable',
-                'uuid',
                 Rule::exists('categories', 'id')->where('user_id', Auth::id()),
             ],
         ]);
@@ -82,8 +81,6 @@ class CategoryController extends Controller
             'icon' => ['nullable', 'string', 'max:255'],
             'parent_id' => [
                 'nullable',
-                'uuid', 
-                // Ensure the parent exists and belongs to this user
                 Rule::exists('categories', 'id')->where('user_id', Auth::id()),
                 Rule::notIn([$category->id]),
             ],

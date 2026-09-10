@@ -4,7 +4,6 @@ use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\ContactController;
 use App\Http\Controllers\Web\TransactionController;
-use App\Http\Controllers\Web\TransferController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\DashboardController;
 use Illuminate\Support\Facades\Route;
@@ -21,8 +20,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('accounts', AccountController::class)->except(['create', 'edit']);
     Route::resource('categories', CategoryController::class)->except(['create', 'edit']);
     Route::resource('contacts', ContactController::class)->except(['create', 'edit']);
+    Route::get('/transactions/create', [TransactionController::class, 'create'])->name('transactions.create');
     Route::resource('transactions', TransactionController::class)->except(['create', 'edit']);
-    Route::resource('transfers', TransferController::class)->except(['create', 'edit']);
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

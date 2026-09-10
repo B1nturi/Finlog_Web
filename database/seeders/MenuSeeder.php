@@ -34,13 +34,6 @@ class MenuSeeder extends Seeder
             'parent_id' => $financeHeader->id,
             'order' => 1,
         ]);
-
-        Menu::create([
-            'name' => 'Transfers',
-            'route' => 'transfers.index',
-            'parent_id' => $financeHeader->id,
-            'order' => 2,
-        ]);
         
         // 3. Menu Header (Dropdown): Setup
         $setupHeader = Menu::create([
