@@ -23,7 +23,7 @@ services:
         ports:
             - '3306:3306'
         environment:
-            MYSQL_ROOT_PASSWORD: root
+            MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
             MYSQL_DATABASE: finlog
         volumes:
             - 'mysql-data:/var/lib/mysql'

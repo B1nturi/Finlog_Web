@@ -20,5 +20,8 @@
     },
     "dependencies": {
         "sweetalert2": "^11.26.3"
+    },
+    "allowScripts": {
+        "esbuild@0.28.1": true
     }
 }

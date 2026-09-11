@@ -10,6 +10,7 @@ use App\Models\Transaction;
 use App\Models\TransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TransactionController extends Controller
@@ -31,7 +32,7 @@ class TransactionController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('notes', 'like', "%{$search}%")
                     ->orWhereHas('category', function ($cq) use ($search) {
-                        $cq->where('name', 'like', "%{$search}%"); // Updated column name
+                        $cq->where('category_name', 'like', "%{$search}%");
                     })
                     ->orWhereHas('account', function ($aq) use ($search) {
                         $aq->where('account_name', 'like', "%{$search}%");
@@ -41,8 +42,6 @@ class TransactionController extends Controller
                     $q->orWhere('amount', $search);
                 }
             });
-
-            
         }
 
         // Apply Date Filters conditionally
@@ -65,29 +64,10 @@ class TransactionController extends Controller
                 ->whereNull('parent_id')
                 ->with('children')
                 ->get();
-        // $categories = Category::with('transactionType')->where('user_id', $userId)->get();
         $transactionTypes = TransactionType::all();
         $contacts = Contact::where('user_id', $userId)->get();
 
         return view('transactions.index', compact('transactions', 'accounts', 'categories', 'transactionTypes', 'contacts'));
-    }
-
-    public function create(Request $request)
-    {
-        $userId = Auth::id();
-        
-        // Default to income_expense tab if none provided
-        $tab = $request->query('tab', 'income_expense'); 
-        
-        $accounts = Account::where('user_id', $userId)->get();
-        $categories = Category::where('user_id', $userId)
-                ->whereNull('parent_id')
-                ->with('children')
-                ->get();
-        $contacts = Contact::where('user_id', $userId)->get();
-        $transactionTypes = TransactionType::all();
-
-        return view('transactions.create', compact('tab', 'accounts', 'categories', 'contacts', 'transactionTypes'));
     }
 
     /**
@@ -98,21 +78,48 @@ class TransactionController extends Controller
         $userId = Auth::id();
 
         $validated = $request->validate([
-            'transaction_type_id' => 'required|exists:transaction_types,id',
-            'account_id' => 'required|exists:accounts,id',
-            'to_account_id' => 'nullable|different:account_id|exists:accounts,id',
-            'category_id' => 'nullable|exists:categories,id',
-            'contact_id' => 'nullable|exists:contacts,id',
-            'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
-            'notes' => 'nullable|string|max:1000',
+            'transactions' => 'required|array|min:1',
+            'transactions.*.transaction_type_id' => 'required|exists:transaction_types,id',
+            'transactions.*.account_id' => [
+                'required',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
+            'transactions.*.to_account_id' => [
+                'nullable',
+                'different:transactions.*.account_id',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
+            'transactions.*.category_id' => [
+                'nullable',
+                Rule::exists('categories', 'id')->where('user_id', $userId),
+            ],
+            'transactions.*.contact_id' => [
+                'nullable',
+                Rule::exists('contacts', 'id')->where('user_id', $userId),
+            ],
+            'transactions.*.amount' => 'required|numeric|min:0.01',
+            'transactions.*.transaction_date' => 'required|date',
+            'transactions.*.notes' => 'nullable|string|max:1000',
         ]);
 
-        $validated['user_id'] = $userId;
-        Transaction::create($validated);
+        DB::transaction(function () use ($validated, $userId) {
+            foreach ($validated['transactions'] as $tx) {
+                Transaction::create([
+                    'user_id' => $userId,
+                    'transaction_type_id' => $tx['transaction_type_id'],
+                    'account_id' => $tx['account_id'],
+                    'to_account_id' => $tx['to_account_id'] ?? null,
+                    'category_id' => $tx['category_id'] ?? null,
+                    'contact_id' => $tx['contact_id'] ?? null,
+                    'amount' => $tx['amount'],
+                    'transaction_date' => $tx['transaction_date'],
+                    'notes' => $tx['notes'] ?? null,
+                ]);
+            }
+        });
 
         return redirect()->route('transactions.index')
-            ->with('status', 'Transaction recorded successfully!');
+            ->with('status', count($validated['transactions']) . ' transactions recorded successfully!');
     }
 
     /**
