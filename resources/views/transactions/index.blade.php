@@ -194,7 +194,7 @@
                     
                     <div class="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                         <template x-for="(row, index) in rows" :key="row.id">
-                            <div class="bg-gray-50 dark:bg-gray-700/30 p-4 rounded-lg border border-gray-200 dark:border-gray-700 flex flex-wrap gap-4 items-start relative">
+                            <div class="bg-gray dark:bg-gray-700/30 p-4 rounded-lg border border-gray-200 dark:border-gray-700 flex flex-wrap gap-4 items-start relative">
                                 
                                 <!-- Delete Row Button -->
                                 <button type="button" @click="removeRow(row.id)" x-show="rows.length > 1" class="absolute top-2 right-2 text-red-500 hover:text-red-700 focus:outline-none">
