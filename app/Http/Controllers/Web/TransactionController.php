@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
@@ -102,6 +103,17 @@ class TransactionController extends Controller
             'transactions.*.notes' => 'nullable|string|max:1000',
         ]);
 
+        $transactionTypes = TransactionType::whereIn(
+            'id',
+            collect($validated['transactions'])->pluck('transaction_type_id')->unique()
+        )->get()->keyBy('id');
+
+        foreach ($validated['transactions'] as $index => &$transactionData) {
+            $transactionType = $transactionTypes[$transactionData['transaction_type_id']];
+            $this->validateAndNormalizeFields($transactionData, $transactionType, "transactions.$index");
+        }
+        unset($transactionData);
+
         DB::transaction(function () use ($validated, $userId) {
             foreach ($validated['transactions'] as $tx) {
                 Transaction::create([
@@ -157,10 +169,36 @@ class TransactionController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        $transactionType = TransactionType::findOrFail($validated['transaction_type_id']);
+        $this->validateAndNormalizeFields($validated, $transactionType);
+
         $transaction->update($validated);
 
         return redirect()->route('transactions.index')
             ->with('status', 'Transaction updated successfully!');
+    }
+
+    private function validateAndNormalizeFields(array &$transactionData, TransactionType $transactionType, string $prefix = ''): void
+    {
+        $fieldPrefix = $prefix ? $prefix . '.' : '';
+
+        if ($transactionType->name === 'Transfer' && empty($transactionData['to_account_id'])) {
+            throw ValidationException::withMessages([
+                $fieldPrefix . 'to_account_id' => 'A destination account is required for transfers.',
+            ]);
+        }
+
+        if ($transactionType->name !== 'Transfer') {
+            $transactionData['to_account_id'] = null;
+        }
+
+        if (!in_array($transactionType->name, ['Income', 'Expense'], true)) {
+            $transactionData['category_id'] = null;
+        }
+
+        if (!in_array($transactionType->name, ['Borrow', 'Lend', 'Repay', 'Collect'], true)) {
+            $transactionData['contact_id'] = null;
+        }
     }
 
     /**

@@ -1,6 +1,7 @@
 <x-app-layout>
     <!-- Alpine Data Context for Transactions -->
     <div x-data="{
+        transactionTypes: @js($transactionTypes->mapWithKeys(fn ($type) => [$type->id => ['name' => $type->name, 'operation' => $type->operation]])),
         editingTransaction: { 
             id: null, 
             transaction_type_id: '', 
@@ -11,6 +12,28 @@
             amount: '', 
             transaction_date: '', 
             notes: '' 
+        },
+        typeFor(typeId) {
+            return this.transactionTypes[typeId] || null;
+        },
+        showCategory(typeId) {
+            return ['Income', 'Expense'].includes(this.typeFor(typeId)?.name);
+        },
+        showContact(typeId) {
+            return ['Borrow', 'Lend', 'Repay', 'Collect'].includes(this.typeFor(typeId)?.name);
+        },
+        showToAccount(typeId) {
+            return this.typeFor(typeId)?.name === 'Transfer';
+        },
+        syncRowFields(row) {
+            if (!this.showToAccount(row.type)) row.to_account = '';
+            if (!this.showCategory(row.type)) row.category = '';
+            if (!this.showContact(row.type)) row.contact = '';
+        },
+        syncEditingFields() {
+            if (!this.showToAccount(this.editingTransaction.transaction_type_id)) this.editingTransaction.to_account_id = '';
+            if (!this.showCategory(this.editingTransaction.transaction_type_id)) this.editingTransaction.category_id = '';
+            if (!this.showContact(this.editingTransaction.transaction_type_id)) this.editingTransaction.contact_id = '';
         },
         openEditModal(transaction) {
             this.editingTransaction.id = transaction.id;
@@ -23,6 +46,7 @@
             // Format date for HTML input (YYYY-MM-DD)
             this.editingTransaction.transaction_date = transaction.transaction_date ? transaction.transaction_date.split('T')[0] : '';
             this.editingTransaction.notes = transaction.notes || '';
+            this.syncEditingFields();
             
             $dispatch('open-modal', 'edit-transaction-modal');
         }
@@ -101,7 +125,7 @@
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Account(s)</th>
-                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
                                 <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                             </tr>
@@ -127,7 +151,13 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                        {{ $tx->category->category_name ?? $tx->category->name ?? '-' }}
+                                        @if(in_array($tx->transactionType->name ?? '', ['Income', 'Expense']))
+                                            {{ $tx->category->category_name ?? $tx->category->name ?? '-' }}
+                                        @elseif(in_array($tx->transactionType->name ?? '', ['Borrow', 'Lend', 'Repay', 'Collect']))
+                                            {{ $tx->contact->name ?? '-' }}
+                                        @else
+                                            -
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-gray-100">
                                         ${{ number_format($tx->amount, 2) }}
@@ -171,10 +201,10 @@
         <x-modal name="create-transaction-modal" maxWidth="5xl" focusable>
             <div class="p-6" x-data="{
                 rows: [
-                    { id: Date.now(), type: '', account: '', to_account: '', category: '', contact: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' }
+                    { id: Date.now() + Math.random(), type: '', account: '', to_account: '', category: '', contact: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' }
                 ],
                 addRow() {
-                    this.rows.push({ id: Date.now(), type: '', account: '', to_account: '', category: '', contact: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' });
+                    this.rows.push({ id: Date.now() + Math.random(), type: '', account: '', to_account: '', category: '', contact: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' });
                 },
                 removeRow(id) {
                     if (this.rows.length > 1) {
@@ -194,25 +224,26 @@
                     
                     <div class="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                         <template x-for="(row, index) in rows" :key="row.id">
-                            <div class="bg-gray dark:bg-gray-700/30 p-4 rounded-lg border border-gray-200 dark:border-gray-700 flex flex-wrap gap-4 items-start relative">
+                            <div class="bg-gray dark:bg-gray-700/30 p-4 rounded-lg border border-gray-200 dark:border-gray-700 relative">
                                 
                                 <!-- Delete Row Button -->
                                 <button type="button" @click="removeRow(row.id)" x-show="rows.length > 1" class="absolute top-2 right-2 text-red-500 hover:text-red-700 focus:outline-none">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                 </button>
 
-                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 w-full pt-4 md:pt-0">
+                                <div class="overflow-x-auto pt-4 md:pt-0">
+                                    <div class="flex min-w-max items-end gap-3">
                                     <!-- Date -->
-                                    <div>
+                                    <div class="w-36 shrink-0">
                                         <x-input-label x-bind:for="'tx_date_' + index" :value="__('Date')" />
                                         <x-text-input x-bind:id="'tx_date_' + index" x-bind:name="'transactions[' + index + '][transaction_date]'" type="date" class="mt-1 block w-full text-sm" x-model="row.date" required />
                                     </div>
 
                                     <!-- Type -->
-                                    <div>
+                                    <div class="w-40 shrink-0">
                                         <x-input-label x-bind:for="'tx_type_' + index" :value="__('Type')" />
-                                        <select x-bind:id="'tx_type_' + index" x-bind:name="'transactions[' + index + '][transaction_type_id]'" x-model="row.type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm" required>
-                                            <option value="" disabled selected>Select...</option>
+                                        <select x-bind:id="'tx_type_' + index" x-bind:name="'transactions[' + index + '][transaction_type_id]'" x-model="row.type" @change="syncRowFields(row)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm" required>
+                                            <option value="" disabled>Select...</option>
                                             @foreach($transactionTypes as $type)
                                                 <option value="{{ $type->id }}">{{ $type->name }}</option>
                                             @endforeach
@@ -220,7 +251,7 @@
                                     </div>
 
                                     <!-- From Account -->
-                                    <div>
+                                    <div class="w-40 shrink-0">
                                         <x-input-label x-bind:for="'tx_acc_' + index" :value="__('Account')" />
                                         <select x-bind:id="'tx_acc_' + index" x-bind:name="'transactions[' + index + '][account_id]'" x-model="row.account" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm" required>
                                             <option value="" disabled selected>Select...</option>
@@ -231,9 +262,9 @@
                                     </div>
 
                                     <!-- To Account -->
-                                    <div>
+                                    <div class="w-44 shrink-0" x-show="showToAccount(row.type)" x-cloak>
                                         <x-input-label x-bind:for="'tx_to_acc_' + index" :value="__('To Account (Transfer)')" />
-                                        <select x-bind:id="'tx_to_acc_' + index" x-bind:name="'transactions[' + index + '][to_account_id]'" x-model="row.to_account" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm">
+                                        <select x-bind:id="'tx_to_acc_' + index" x-bind:name="'transactions[' + index + '][to_account_id]'" x-model="row.to_account" :disabled="!showToAccount(row.type)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm" required>
                                             <option value="">None</option>
                                             @foreach($accounts as $account)
                                                 <option value="{{ $account->id }}">{{ $account->account_name ?? $account->name }}</option>
@@ -242,9 +273,9 @@
                                     </div>
 
                                     <!-- Category -->
-                                    <div>
+                                    <div class="w-44 shrink-0" x-show="showCategory(row.type)" x-cloak>
                                         <x-input-label x-bind:for="'tx_cat_' + index" :value="__('Category')" />
-                                        <select x-bind:id="'tx_cat_' + index" x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm">
+                                        <select x-bind:id="'tx_cat_' + index" x-bind:name="'transactions[' + index + '][category_id]'" x-model="row.category" :disabled="!showCategory(row.type)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm">
                                             <option value="">None</option>
                                             @foreach($categories as $parentCategory)
                                                 <option value="{{ $parentCategory->id }}" class="font-bold">{{ $parentCategory->category_name ?? $parentCategory->name }}</option>
@@ -256,9 +287,9 @@
                                     </div>
 
                                     <!-- Contact -->
-                                    <div>
+                                    <div class="w-44 shrink-0" x-show="showContact(row.type)" x-cloak>
                                         <x-input-label x-bind:for="'tx_con_' + index" :value="__('Contact')" />
-                                        <select x-bind:id="'tx_con_' + index" x-bind:name="'transactions[' + index + '][contact_id]'" x-model="row.contact" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm">
+                                        <select x-bind:id="'tx_con_' + index" x-bind:name="'transactions[' + index + '][contact_id]'" x-model="row.contact" :disabled="!showContact(row.type)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm text-sm">
                                             <option value="">None</option>
                                             @foreach($contacts as $contact)
                                                 <option value="{{ $contact->id }}">{{ $contact->name }}</option>
@@ -267,15 +298,16 @@
                                     </div>
 
                                     <!-- Amount -->
-                                    <div>
+                                    <div class="w-36 shrink-0">
                                         <x-input-label x-bind:for="'tx_amount_' + index" :value="__('Amount')" />
                                         <x-text-input x-bind:id="'tx_amount_' + index" x-bind:name="'transactions[' + index + '][amount]'" type="number" step="0.01" min="0.01" class="mt-1 block w-full text-sm" x-model="row.amount" required />
                                     </div>
 
                                     <!-- Notes -->
-                                    <div>
+                                    <div class="w-56 shrink-0">
                                         <x-input-label x-bind:for="'tx_notes_' + index" :value="__('Notes')" />
                                         <x-text-input x-bind:id="'tx_notes_' + index" x-bind:name="'transactions[' + index + '][notes]'" type="text" class="mt-1 block w-full text-sm" x-model="row.notes" />
+                                    </div>
                                     </div>
                                 </div>
                             </div>
@@ -327,7 +359,7 @@
                         <!-- Type -->
                         <div>
                             <x-input-label for="edit_type" :value="__('Type')" />
-                            <select id="edit_type" name="transaction_type_id" x-model="editingTransaction.transaction_type_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm" required>
+                            <select id="edit_type" name="transaction_type_id" x-model="editingTransaction.transaction_type_id" @change="syncEditingFields()" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm" required>
                                 @foreach($transactionTypes as $type)
                                     <option value="{{ $type->id }}">{{ $type->name }}</option>
                                 @endforeach
@@ -345,9 +377,9 @@
                         </div>
 
                         <!-- To Account -->
-                        <div>
+                        <div x-show="showToAccount(editingTransaction.transaction_type_id)" x-cloak>
                             <x-input-label for="edit_to_account" :value="__('To Account (Transfer)')" />
-                            <select id="edit_to_account" name="to_account_id" x-model="editingTransaction.to_account_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                            <select id="edit_to_account" name="to_account_id" x-model="editingTransaction.to_account_id" :disabled="!showToAccount(editingTransaction.transaction_type_id)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm" required>
                                 <option value="">None</option>
                                 @foreach($accounts as $account)
                                     <!-- Prevent selecting the exact same account -->
@@ -359,9 +391,9 @@
                         </div>
 
                         <!-- Category -->
-                        <div>
+                        <div x-show="showCategory(editingTransaction.transaction_type_id)" x-cloak>
                             <x-input-label for="edit_category" :value="__('Category')" />
-                            <select id="edit_category" name="category_id" x-model="editingTransaction.category_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                            <select id="edit_category" name="category_id" x-model="editingTransaction.category_id" :disabled="!showCategory(editingTransaction.transaction_type_id)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
                                 <option value="">None</option>
                                 @foreach($categories as $parentCategory)
                                     <option value="{{ $parentCategory->id }}" class="font-bold">{{ $parentCategory->category_name ?? $parentCategory->name }}</option>
@@ -373,9 +405,9 @@
                         </div>
 
                         <!-- Contact -->
-                        <div>
+                        <div x-show="showContact(editingTransaction.transaction_type_id)" x-cloak>
                             <x-input-label for="edit_contact" :value="__('Contact')" />
-                            <select id="edit_contact" name="contact_id" x-model="editingTransaction.contact_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
+                            <select id="edit_contact" name="contact_id" x-model="editingTransaction.contact_id" :disabled="!showContact(editingTransaction.transaction_type_id)" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 rounded-md shadow-sm">
                                 <option value="">None</option>
                                 @foreach($contacts as $contact)
                                     <option value="{{ $contact->id }}">{{ $contact->name }}</option>
