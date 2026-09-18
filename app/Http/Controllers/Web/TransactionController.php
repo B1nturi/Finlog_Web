@@ -17,6 +17,14 @@ use Illuminate\Validation\ValidationException;
 class TransactionController extends Controller
 {
     /**
+     * Show the form for creating a new resource or redirect to index with modal trigger.
+     */
+    public function create(Request $request)
+    {
+        return redirect()->route('transactions.index', array_merge($request->query(), ['open_create' => 1]));
+    }
+
+    /**
      * Display a listing of the transactions.
      */
     public function index(Request $request)
@@ -26,17 +34,53 @@ class TransactionController extends Controller
         $query = Transaction::with(['account', 'toAccount', 'category', 'transactionType', 'contact'])
             ->where('user_id', $userId);
 
-        // Apply Search Filter
+        // Apply Transaction Type Filter
+        if ($request->filled('type_id')) {
+            $query->where('transaction_type_id', $request->input('type_id'));
+        }
+
+        // Apply Account Filter (source or destination account)
+        if ($request->filled('account_id')) {
+            $accountId = $request->input('account_id');
+            $query->where(function ($q) use ($accountId) {
+                $q->where('account_id', $accountId)
+                    ->orWhere('to_account_id', $accountId);
+            });
+        }
+
+        // Apply Category Filter (matches category and child categories)
+        if ($request->filled('category_id')) {
+            $catId = $request->input('category_id');
+            $childIds = Category::where('user_id', $userId)
+                ->where('parent_id', $catId)
+                ->pluck('id')
+                ->toArray();
+            $categoryIds = array_merge([$catId], $childIds);
+            $query->whereIn('category_id', $categoryIds);
+        }
+
+        // Apply Contact Filter
+        if ($request->filled('contact_id')) {
+            $query->where('contact_id', $request->input('contact_id'));
+        }
+
+        // Apply Search Filter (searches notes, category name, account name, to-account name, contact name, or exact amount)
         if ($request->filled('search')) {
             $search = $request->input('search');
 
             $query->where(function ($q) use ($search) {
                 $q->where('notes', 'like', "%{$search}%")
                     ->orWhereHas('category', function ($cq) use ($search) {
-                        $cq->where('category_name', 'like', "%{$search}%");
+                        $cq->where('name', 'like', "%{$search}%");
                     })
                     ->orWhereHas('account', function ($aq) use ($search) {
-                        $aq->where('account_name', 'like', "%{$search}%");
+                        $aq->where('name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('toAccount', function ($taq) use ($search) {
+                        $taq->where('name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('contact', function ($ctq) use ($search) {
+                        $ctq->where('name', 'like', "%{$search}%");
                     });
 
                 if (is_numeric($search)) {
@@ -54,21 +98,63 @@ class TransactionController extends Controller
             $query->whereDate('transaction_date', '<=', $request->input('to_date'));
         }
 
-        $perPage = $request->input('per_page', 10);
-        $transactions = $query->orderBy('transaction_date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->paginate($perPage)
-            ->withQueryString();
+        // Compute summary metrics for filtered dataset without join ambiguity
+        $addTypeIds = TransactionType::where('operation', 'add')->pluck('id');
+        $subTypeIds = TransactionType::where('operation', 'subtract')->pluck('id');
 
-        $accounts = Account::where('user_id', $userId)->get();
+        $totalInflow = (float) (clone $query)->whereIn('transaction_type_id', $addTypeIds)->sum('amount');
+        $totalOutflow = (float) (clone $query)->whereIn('transaction_type_id', $subTypeIds)->sum('amount');
+        $netCashflow = $totalInflow - $totalOutflow;
+        $totalCount = (clone $query)->count();
+
+        $summary = [
+            'inflow' => $totalInflow,
+            'outflow' => $totalOutflow,
+            'net' => $netCashflow,
+            'count' => $totalCount,
+        ];
+
+        // Sorting
+        $sort = $request->input('sort', 'date_desc');
+        switch ($sort) {
+            case 'date_asc':
+                $query->orderBy('transaction_date', 'asc')->orderBy('created_at', 'asc');
+                break;
+            case 'amount_desc':
+                $query->orderBy('amount', 'desc')->orderBy('transaction_date', 'desc');
+                break;
+            case 'amount_asc':
+                $query->orderBy('amount', 'asc')->orderBy('transaction_date', 'desc');
+                break;
+            case 'date_desc':
+            default:
+                $query->orderBy('transaction_date', 'desc')->orderBy('created_at', 'desc');
+                break;
+        }
+
+        $perPage = in_array((int) $request->input('per_page'), [10, 25, 50, 100], true)
+            ? (int) $request->input('per_page')
+            : 10;
+
+        $transactions = $query->paginate($perPage)->withQueryString();
+
+        $accounts = Account::where('user_id', $userId)->orderBy('name')->get();
         $categories = Category::where('user_id', $userId)
-                ->whereNull('parent_id')
-                ->with('children')
-                ->get();
+            ->whereNull('parent_id')
+            ->with(['children' => fn($q) => $q->orderBy('name')])
+            ->orderBy('name')
+            ->get();
         $transactionTypes = TransactionType::all();
-        $contacts = Contact::where('user_id', $userId)->get();
+        $contacts = Contact::where('user_id', $userId)->orderBy('name')->get();
 
-        return view('transactions.index', compact('transactions', 'accounts', 'categories', 'transactionTypes', 'contacts'));
+        return view('transactions.index', compact(
+            'transactions',
+            'accounts',
+            'categories',
+            'transactionTypes',
+            'contacts',
+            'summary'
+        ));
     }
 
     /**
@@ -77,6 +163,24 @@ class TransactionController extends Controller
     public function store(Request $request)
     {
         $userId = Auth::id();
+
+        // Normalize single-transaction submission into the bulk transactions array structure
+        if (!$request->has('transactions') && $request->filled('transaction_type_id')) {
+            $request->merge([
+                'transactions' => [
+                    [
+                        'transaction_type_id' => $request->input('transaction_type_id'),
+                        'account_id' => $request->input('account_id'),
+                        'to_account_id' => $request->input('to_account_id'),
+                        'category_id' => $request->input('category_id'),
+                        'contact_id' => $request->input('contact_id'),
+                        'amount' => $request->input('amount'),
+                        'transaction_date' => $request->input('transaction_date'),
+                        'notes' => $request->input('notes'),
+                    ]
+                ]
+            ]);
+        }
 
         $validated = $request->validate([
             'transactions' => 'required|array|min:1',
@@ -130,8 +234,11 @@ class TransactionController extends Controller
             }
         });
 
+        $count = count($validated['transactions']);
+        $message = $count === 1 ? 'Transaction recorded successfully!' : "{$count} transactions recorded successfully!";
+
         return redirect()->route('transactions.index')
-            ->with('status', count($validated['transactions']) . ' transactions recorded successfully!');
+            ->with('status', $message);
     }
 
     /**
