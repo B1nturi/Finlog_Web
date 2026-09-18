@@ -176,6 +176,7 @@
             if (!table) return;
 
             let csv = [];
+            const quote = String.fromCharCode(34);
             const rows = table.querySelectorAll('tr');
 
             for (let i = 0; i < rows.length; i++) {
@@ -183,13 +184,13 @@
                 // Exclude the last column (Actions)
                 for (let j = 0; j < cols.length - 1; j++) {
                     let text = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/\s+/g, ' ').trim();
-                    text = text.replace(/"/g, '""');
-                    row.push('"' + text + '"');
+                    text = text.replace(new RegExp(quote, 'g'), quote + quote);
+                    row.push(quote + text + quote);
                 }
                 if (row.length > 0) csv.push(row.join(','));
             }
 
-            const csvFile = new Blob([csv.join("\n")], { type: 'text/csv;charset=utf-8;' });
+            const csvFile = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
             const downloadLink = document.createElement('a');
             downloadLink.download = 'transactions_' + new Date().toISOString().split('T')[0] + '.csv';
             downloadLink.href = window.URL.createObjectURL(csvFile);
@@ -234,6 +235,7 @@
                     <!-- Add Transaction Button -->
                     <button 
                         type="button"
+                        x-data=""
                         x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')"
                         class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 border border-transparent rounded-xl font-semibold text-xs text-white uppercase tracking-wider shadow-sm hover:shadow transition ease-in-out duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -651,7 +653,7 @@
                                             <!-- Edit Button -->
                                             <button 
                                                 type="button"
-                                                @click="openEditModal({{ json_encode($tx) }})"
+                                                @click="openEditModal(@js($tx))"
                                                 class="p-1.5 text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
                                                 title="Edit Transaction">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -765,7 +767,7 @@
                                 </div>
 
                                 <div class="flex items-center gap-2">
-                                    <button type="button" @click="openEditModal({{ json_encode($tx) }})" class="p-1 text-indigo-600 font-semibold hover:underline">
+                                    <button type="button" @click="openEditModal(@js($tx))" class="p-1 text-indigo-600 font-semibold hover:underline">
                                         Edit
                                     </button>
                                     <span class="text-gray-300">|</span>
@@ -792,7 +794,7 @@
         </div>
 
         <!-- ==================== CREATE TRANSACTIONS MODAL (DUAL MODE) ==================== -->
-        <x-modal name="create-transaction-modal" maxWidth="4xl" focusable>
+        <x-modal name="create-transaction-modal" :show="$errors->any()" maxWidth="4xl" focusable>
             <div class="p-6">
                 <!-- Modal Title & Mode Switcher Tabs -->
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-gray-200 dark:border-gray-700 gap-3">
