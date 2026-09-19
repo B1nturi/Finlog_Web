@@ -19,8 +19,12 @@ class CategoryController extends Controller
         // Assuming categories are global based on your schema (no user_id), 
         // but often they are distinct. I will just fetch all for now.
         $categories = Category::where('user_id', Auth::id())->orderBy('created_at', 'desc')->paginate(10);
+        $parentCategories = Category::where('user_id', Auth::id())
+            ->where('can_be_parent', true)
+            ->orderBy('name')
+            ->get();
 
-        return view('categories.index', compact('categories'));
+        return view('categories.index', compact('categories', 'parentCategories'));
     }
 
     /**
@@ -38,7 +42,8 @@ class CategoryController extends Controller
                     ->whereNull('deleted_at'),
             ],
 
-            'type' => ['required', 'string', 'max:50'], 
+            'type' => ['required', Rule::in(['Income', 'Expense'])],
+            'can_be_parent' => ['sometimes', 'boolean'],
             
             'icon' => ['nullable', 'string', 'max:255'],
             'parent_id' => [
@@ -46,6 +51,14 @@ class CategoryController extends Controller
                 Rule::exists('categories', 'id')->where('user_id', Auth::id()),
             ],
         ]);
+
+        $parent = !empty($validated['parent_id'])
+            ? Category::where('user_id', Auth::id())->findOrFail($validated['parent_id'])
+            : null;
+        if ($parent && ($parent->type !== $validated['type'] || !$parent->can_be_parent)) {
+            return back()->withErrors(['parent_id' => 'The parent must allow children and have the same category type.'])->withInput();
+        }
+        $validated['can_be_parent'] = $request->boolean('can_be_parent');
 
         // Attach the authenticated user's ID
         $validated['user_id'] = Auth::id();
@@ -77,7 +90,8 @@ class CategoryController extends Controller
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
-            'type' => ['required', 'string', 'max:50'],
+            'type' => ['required', Rule::in(['Income', 'Expense'])],
+            'can_be_parent' => ['sometimes', 'boolean'],
             'icon' => ['nullable', 'string', 'max:255'],
             'parent_id' => [
                 'nullable',
@@ -85,6 +99,17 @@ class CategoryController extends Controller
                 Rule::notIn([$category->id]),
             ],
         ]);
+
+        $parent = !empty($validated['parent_id'])
+            ? Category::where('user_id', Auth::id())->findOrFail($validated['parent_id'])
+            : null;
+        if ($parent && ($parent->type !== $validated['type'] || !$parent->can_be_parent)) {
+            return back()->withErrors(['parent_id' => 'The parent must allow children and have the same category type.'])->withInput();
+        }
+        if ($category->children()->exists() && (!$request->boolean('can_be_parent') || $category->type !== $validated['type'])) {
+            return back()->withErrors(['can_be_parent' => 'A category with children must remain a parent of the same type.'])->withInput();
+        }
+        $validated['can_be_parent'] = $request->boolean('can_be_parent');
 
         // 3. Update the category using the validated array directly
         $category->update($validated);

@@ -1,11 +1,10 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingAccount: { id: null, name: '', balance: '' },
+        editingAccount: { id: null, name: '' },
         openEditModal(account) {
             this.editingAccount.id = account.id;
             this.editingAccount.name = account.name;
-            this.editingAccount.balance = account.balance;
             $dispatch('open-modal', 'edit-account-modal');
         }
     }">
@@ -104,7 +103,7 @@
         </div>
 
         <!-- ==================== CREATE ACCOUNT MODAL ==================== -->
-        <x-modal name="create-account-modal" :show="$errors->has('name') || $errors->has('balance')" focusable>
+        <x-modal name="create-account-modal" :show="$errors->has('name')" focusable>
             <div class="p-6">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
                     {{ 'Create New Account' }}
@@ -121,12 +120,6 @@
                         <x-input-label for="create_account_name" :value="__('Account Name')" />
                         <x-text-input id="create_account_name" name="name" type="text" class="mt-1 block w-full" :value="old('name')" required autofocus placeholder="e.g., Cash Wallet" />
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="create_balance" :value="__('Starting Balance')" />
-                        <x-text-input id="create_balance" name="balance" type="number" step="0.01" class="mt-1 block w-full" :value="old('balance')" required placeholder="0.00" />
-                        <x-input-error :messages="$errors->get('balance')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -163,13 +156,6 @@
                         <!-- x-model binds this input to the Alpine data -->
                         <x-text-input id="edit_account_name" name="name" type="text" class="mt-1 block w-full" x-model="editingAccount.name" required />
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="edit_balance" :value="__('Current Balance')" />
-                        <!-- x-model binds this input to the Alpine data -->
-                        <x-text-input id="edit_balance" name="balance" type="number" step="0.01" class="mt-1 block w-full" x-model="editingAccount.balance" required />
-                        <x-input-error :messages="$errors->get('balance')" class="mt-2" />
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">

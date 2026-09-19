@@ -14,7 +14,12 @@ class Category extends Model
         'type',
         'icon',
         'parent_id',
-        'user_id'
+        'user_id',
+        'can_be_parent',
+    ];
+
+    protected $casts = [
+        'can_be_parent' => 'boolean',
     ];
 
     public function parent()
@@ -25,6 +30,11 @@ class Category extends Model
     public function children()
     {
         return $this->hasMany(Category::class, 'parent_id');
+    }
+
+    public function descendants()
+    {
+        return $this->children()->with('descendants');
     }
     
     public function user()

@@ -42,13 +42,11 @@ class AccountController extends Controller
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
-            'balance' => 'required|numeric|min:0',
         ]);
 
         Account::create([
             'user_id' => Auth::id(),
             'name' => $request->name,
-            'balance' => $request->balance,
         ]);
 
         return redirect()->route('accounts.index')
@@ -74,10 +72,9 @@ class AccountController extends Controller
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
-            'balance' => 'required|numeric|min:0',
         ]);
 
-        $account->update($request->only('name', 'balance'));
+        $account->update($request->only('name'));
 
         return redirect()->route('accounts.index')
             ->with('status', 'Account updated successfully!');

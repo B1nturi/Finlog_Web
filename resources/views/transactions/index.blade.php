@@ -64,6 +64,9 @@
         typeName(typeId) {
             return this.typeFor(typeId)?.name || '';
         },
+        categoryType(typeId) {
+            return this.typeName(typeId) === 'Income' ? 'Income' : (this.typeName(typeId) === 'Expense' ? 'Expense' : '');
+        },
         showCategory(typeId) {
             return ['Income', 'Expense'].includes(this.typeName(typeId));
         },
@@ -937,9 +940,9 @@
                                     class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2.5 px-3 text-gray-900 dark:text-gray-100 focus:ring-indigo-500 focus:border-indigo-500">
                                     <option value="">Select Category...</option>
                                     @foreach($categories as $cat)
-                                        <option value="{{ $cat->id }}" class="font-bold">{{ $cat->name }}</option>
+                                        <option value="{{ $cat->id }}" class="font-bold" x-bind:disabled="categoryType(singleTx.transaction_type_id) !== '{{ $cat->type }}' || {{ $cat->children->isNotEmpty() ? 'true' : 'false' }}">{{ $cat->name }} (parent)</option>
                                         @foreach($cat->children as $child)
-                                            <option value="{{ $child->id }}">&nbsp;&nbsp;↳ {{ $child->name }}</option>
+                                            <option value="{{ $child->id }}" x-show="categoryType(singleTx.transaction_type_id) === '{{ $child->type }}'">&nbsp;&nbsp;↳ {{ $child->name }}</option>
                                         @endforeach
                                     @endforeach
                                 </select>
@@ -1059,9 +1062,9 @@
                                                 <select :name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100">
                                                     <option value="">Category...</option>
                                                     @foreach($categories as $cat)
-                                                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                                        <option value="{{ $cat->id }}" x-bind:disabled="categoryType(row.type) !== '{{ $cat->type }}' || {{ $cat->children->isNotEmpty() ? 'true' : 'false' }}">{{ $cat->name }} (parent)</option>
                                                         @foreach($cat->children as $c)
-                                                            <option value="{{ $c->id }}">&nbsp;&nbsp;↳ {{ $c->name }}</option>
+                                                            <option value="{{ $c->id }}" x-show="categoryType(row.type) === '{{ $c->type }}'">&nbsp;&nbsp;↳ {{ $c->name }}</option>
                                                         @endforeach
                                                     @endforeach
                                                 </select>
@@ -1196,9 +1199,9 @@
                             <select id="edit_category" name="category_id" x-model="editingTransaction.category_id" :disabled="!showCategory(editingTransaction.transaction_type_id)" class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100">
                                 <option value="">Select Category...</option>
                                 @foreach($categories as $parentCategory)
-                                    <option value="{{ $parentCategory->id }}" class="font-bold">{{ $parentCategory->name }}</option>
+                                    <option value="{{ $parentCategory->id }}" class="font-bold" x-bind:disabled="categoryType(editingTransaction.transaction_type_id) !== '{{ $parentCategory->type }}' || {{ $parentCategory->children->isNotEmpty() ? 'true' : 'false' }}">{{ $parentCategory->name }} (parent)</option>
                                     @foreach($parentCategory->children as $child)
-                                        <option value="{{ $child->id }}">&nbsp;&nbsp;↳ {{ $child->name }}</option>
+                                        <option value="{{ $child->id }}" x-show="categoryType(editingTransaction.transaction_type_id) === '{{ $child->type }}'">&nbsp;&nbsp;↳ {{ $child->name }}</option>
                                     @endforeach
                                 @endforeach
                             </select>

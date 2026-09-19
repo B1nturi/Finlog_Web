@@ -27,14 +27,12 @@ class AccountController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'account_name' => 'required|string|max:255',
-            'balance' => 'required|numeric|min:0',
+            'name' => 'required|string|max:255',
         ]);
 
         $account = Account::create([
             'user_id' => Auth::id(),
-            'account_name' => $request->account_name,
-            'balance' => $request->balance,
+            'name' => $request->name,
         ]);
 
         return response()->json([
@@ -54,11 +52,10 @@ class AccountController extends Controller
         }
 
         $request->validate([
-            'account_name' => 'required|string|max:255',
-            'balance' => 'required|numeric|min:0',
+            'name' => 'required|string|max:255',
         ]);
 
-        $account->update($request->only('account_name', 'balance'));
+        $account->update($request->only('name'));
 
         return response()->json([
             'message' => 'Account updated successfully!',

@@ -1,13 +1,15 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingCategory: { id: null, name: '', type: '', icon: '', parent_id: '' },
+        creatingCategoryType: '',
+        editingCategory: { id: null, name: '', type: '', icon: '', parent_id: '', can_be_parent: false },
         openEditModal(category) {
             this.editingCategory.id = category.id;
             this.editingCategory.name = category.name;
             this.editingCategory.type = category.type;
             this.editingCategory.icon = category.icon || '';
             this.editingCategory.parent_id = category.parent_id || '';
+            this.editingCategory.can_be_parent = Boolean(category.can_be_parent);
             $dispatch('open-modal', 'edit-category-modal');
         }
     }">
@@ -67,7 +69,7 @@
                                         {{ $category->parent ? $category->parent->name : 'None' }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $category->type === 'income' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }}">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $category->type === 'Income' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }}">
                                             {{ ucfirst($category->type) }}
                                         </span>
                                     </td>
@@ -129,13 +131,18 @@
                     <!-- Type Enum Select -->
                     <div>
                         <x-input-label for="create_type" :value="__('Type')" />
-                        <select id="create_type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
+                        <select id="create_type" name="type" x-model="creatingCategoryType" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
                             <option value="" disabled selected>Select a type...</option>
                             <option value="Income" {{ old('type') === 'Income' ? 'selected' : '' }}>Income</option>
                             <option value="Expense" {{ old('type') === 'Expense' ? 'selected' : '' }}>Expense</option>
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
                     </div>
+
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="can_be_parent" value="1" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" {{ old('can_be_parent') ? 'checked' : '' }}>
+                        <span class="text-sm text-gray-700 dark:text-gray-300">Allow child categories</span>
+                    </label>
                     
                     <!-- Icon String -->
                     <div>
@@ -149,8 +156,8 @@
                         <x-input-label for="create_parent_id" :value="__('Parent Category (Optional)')" />
                         <select id="create_parent_id" name="parent_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
                             <option value="">None (Root Category)</option>
-                            @foreach($categories as $parentOption)
-                                <option value="{{ $parentOption->id }}" {{ old('parent_id') == $parentOption->id ? 'selected' : '' }}>
+                            @foreach($parentCategories as $parentOption)
+                                <option value="{{ $parentOption->id }}" x-show="creatingCategoryType === '{{ $parentOption->type }}'" {{ old('parent_id') == $parentOption->id ? 'selected' : '' }}>
                                     {{ $parentOption->name }}
                                 </option>
                             @endforeach
@@ -200,6 +207,11 @@
                         </select>
                         <x-input-error :messages="$errors->get('type')" class="mt-2" />
                     </div>
+
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="can_be_parent" value="1" x-model="editingCategory.can_be_parent" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                        <span class="text-sm text-gray-700 dark:text-gray-300">Allow child categories</span>
+                    </label>
                     
                     <!-- Icon String -->
                     <div>
@@ -213,9 +225,9 @@
                         <x-input-label for="edit_parent_id" :value="__('Parent Category (Optional)')" />
                         <select id="edit_parent_id" name="parent_id" x-model="editingCategory.parent_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
                             <option value="">None (Root Category)</option>
-                            @foreach($categories as $parentOption)
+                            @foreach($parentCategories as $parentOption)
                                 <!-- Alpine x-show prevents a user from selecting a category as its own parent visually -->
-                                <option value="{{ $parentOption->id }}" x-show="editingCategory.id !== '{{ $parentOption->id }}'">
+                                <option value="{{ $parentOption->id }}" x-show="editingCategory.id !== '{{ $parentOption->id }}' && editingCategory.type === '{{ $parentOption->type }}'">
                                     {{ $parentOption->name }}
                                 </option>
                             @endforeach

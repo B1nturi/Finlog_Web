@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Models\TransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -20,26 +21,30 @@ class DashboardController extends Controller
         $now = Carbon::now();
 
         // 1. Total balance across all accounts
-        $totalBalance = Account::where('user_id', $userId)->sum('balance');
+        $addTypeIds = TransactionType::where('operation', 'add')->pluck('id');
+        $subtractTypeIds = TransactionType::where('operation', 'subtract')->pluck('id');
+
+        $totalBalance = (float) Transaction::where('user_id', $userId)->whereIn('transaction_type_id', $addTypeIds)->sum('amount')
+            - (float) Transaction::where('user_id', $userId)->whereIn('transaction_type_id', $subtractTypeIds)->sum('amount');
 
         // 2. All-time stats
         $totalIncome = Transaction::where('user_id', $userId)
-            // ->where('expense_type_id', 1)
+            ->whereIn('transaction_type_id', $addTypeIds)
             ->sum('amount');
             
         $totalExpense = Transaction::where('user_id', $userId)
-            // ->where('expense_type_id', 2)
+            ->whereIn('transaction_type_id', $subtractTypeIds)
             ->sum('amount');
 
         // 3. Current Month Stats (Specific for trend analysis)
         $monthlyIncome = Transaction::where('user_id', $userId)
-            // ->where('expense_type_id', 1)
+            ->whereIn('transaction_type_id', $addTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
             ->sum('amount');
 
         $monthlyExpense = Transaction::where('user_id', $userId)
-            // ->where('expense_type_id', 2)
+            ->whereIn('transaction_type_id', $subtractTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
             ->sum('amount');

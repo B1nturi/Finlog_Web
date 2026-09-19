@@ -51,11 +51,8 @@ class TransactionController extends Controller
         // Apply Category Filter (matches category and child categories)
         if ($request->filled('category_id')) {
             $catId = $request->input('category_id');
-            $childIds = Category::where('user_id', $userId)
-                ->where('parent_id', $catId)
-                ->pluck('id')
-                ->toArray();
-            $categoryIds = array_merge([$catId], $childIds);
+            $category = Category::where('user_id', $userId)->find($catId);
+            $categoryIds = $category ? $this->categoryAndDescendantIds($category) : [$catId];
             $query->whereIn('category_id', $categoryIds);
         }
 
@@ -141,7 +138,7 @@ class TransactionController extends Controller
         $accounts = Account::where('user_id', $userId)->orderBy('name')->get();
         $categories = Category::where('user_id', $userId)
             ->whereNull('parent_id')
-            ->with(['children' => fn($q) => $q->orderBy('name')])
+            ->with(['children' => fn($q) => $q->with('children')->orderBy('name')])
             ->orderBy('name')
             ->get();
         $transactionTypes = TransactionType::all();
@@ -155,6 +152,23 @@ class TransactionController extends Controller
             'contacts',
             'summary'
         ));
+    }
+
+    private function categoryAndDescendantIds(Category $category): array
+    {
+        $ids = [$category->id];
+        $parentIds = [$category->id];
+
+        while ($parentIds) {
+            $childIds = Category::where('user_id', $category->user_id)
+                ->whereIn('parent_id', $parentIds)
+                ->pluck('id')
+                ->all();
+            $ids = array_merge($ids, $childIds);
+            $parentIds = $childIds;
+        }
+
+        return $ids;
     }
 
     /**
@@ -215,6 +229,7 @@ class TransactionController extends Controller
         foreach ($validated['transactions'] as $index => &$transactionData) {
             $transactionType = $transactionTypes[$transactionData['transaction_type_id']];
             $this->validateAndNormalizeFields($transactionData, $transactionType, "transactions.$index");
+            $this->validateCategory($transactionData, $transactionType, $userId, "transactions.$index");
         }
         unset($transactionData);
 
@@ -278,6 +293,7 @@ class TransactionController extends Controller
 
         $transactionType = TransactionType::findOrFail($validated['transaction_type_id']);
         $this->validateAndNormalizeFields($validated, $transactionType);
+        $this->validateCategory($validated, $transactionType, $userId);
 
         $transaction->update($validated);
 
@@ -305,6 +321,24 @@ class TransactionController extends Controller
 
         if (!in_array($transactionType->name, ['Borrow', 'Lend', 'Repay', 'Collect'], true)) {
             $transactionData['contact_id'] = null;
+        }
+    }
+
+    private function validateCategory(array $transactionData, TransactionType $transactionType, int $userId, string $prefix = ''): void
+    {
+        if (empty($transactionData['category_id'])) {
+            return;
+        }
+
+        $category = Category::where('user_id', $userId)->findOrFail($transactionData['category_id']);
+        $expectedType = $transactionType->operation === 'add' ? 'Income' : ($transactionType->operation === 'subtract' ? 'Expense' : null);
+        $field = ($prefix ? $prefix . '.' : '') . 'category_id';
+
+        if (!$expectedType || $category->type !== $expectedType) {
+            throw ValidationException::withMessages([$field => 'This category does not match the transaction type.']);
+        }
+        if ($category->children()->exists()) {
+            throw ValidationException::withMessages([$field => 'Select a child category instead of this parent category.']);
         }
     }
 

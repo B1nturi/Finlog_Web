@@ -34,21 +34,26 @@ class CategoryController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'category_name' => [
+            'name' => [
                 'required', 
                 'string', 
                 'max:255', 
-                Rule::unique('categories', 'category_name')
+                Rule::unique('categories', 'name')
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at'),
             ],
-            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
+            'type' => ['required', Rule::in(['Income', 'Expense'])],
+            'can_be_parent' => ['sometimes', 'boolean'],
+            'parent_id' => ['nullable', Rule::exists('categories', 'id')->where('user_id', Auth::id())],
         ]);
 
         $category = Category::create([
             'user_id' => Auth::id(),
-            'category_name' => $request->category_name,
-            'transaction_type_id' => $request->transaction_type_id,
+            'name' => $request->name,
+            'type' => $request->type,
+            'can_be_parent' => $request->boolean('can_be_parent'),
+            'parent_id' => $request->parent_id,
+            'icon' => $request->icon,
         ]);
 
         return response()->json([
@@ -67,19 +72,27 @@ class CategoryController extends Controller
         }
 
         $request->validate([
-            'category_name' => [
+            'name' => [
                 'required', 
                 'string', 
                 'max:255', 
-                Rule::unique('categories', 'category_name')
+                Rule::unique('categories', 'name')
                     ->ignore($category->id, 'id')
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
-            'transaction_type_id' => 'required|exists:transaction_types,transaction_type_id',
+            'type' => ['required', Rule::in(['Income', 'Expense'])],
+            'can_be_parent' => ['sometimes', 'boolean'],
+            'parent_id' => ['nullable', Rule::exists('categories', 'id')->where('user_id', Auth::id())],
         ]);
 
-        $category->update($request->only('category_name', 'transaction_type_id'));
+        $category->update([
+            'name' => $request->name,
+            'type' => $request->type,
+            'can_be_parent' => $request->boolean('can_be_parent'),
+            'parent_id' => $request->parent_id,
+            'icon' => $request->icon,
+        ]);
 
         return response()->json([
             'message' => 'Category updated successfully!',
