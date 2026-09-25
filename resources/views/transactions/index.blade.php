@@ -66,7 +66,10 @@
             contact_id: '',
             amount: '',
             transaction_date: '',
-            notes: ''
+            notes: '',
+            attachment: null,
+            attachment_url: null,
+            remove_attachment: false
         },
 
         // Type Helpers
@@ -115,6 +118,9 @@
             this.editingTransaction.amount = transaction.amount;
             this.editingTransaction.transaction_date = transaction.transaction_date ? transaction.transaction_date.split('T')[0] : '';
             this.editingTransaction.notes = transaction.notes || '';
+            this.editingTransaction.attachment = transaction.attachment || null;
+            this.editingTransaction.attachment_url = transaction.attachment_url || (transaction.attachment ? '{{ url('/transactions') }}/' + transaction.id + '/attachment' : null);
+            this.editingTransaction.remove_attachment = false;
             this.syncFields(this.editingTransaction, 'transaction_type_id', 'to_account_id', 'category_id', 'contact_id');
             $dispatch('open-modal', 'edit-transaction-modal');
         },

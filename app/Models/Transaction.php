@@ -18,13 +18,23 @@ class Transaction extends Model
         'to_account_id', 
         'category_id', 
         'contact_id', 
-        'notes'
+        'notes',
+        'attachment',
     ];
 
     protected $casts = [
         'transaction_date' => 'date',
-        'amount' => 'decimal:2'
+        'amount' => 'decimal:2',
     ];
+
+    protected $appends = [
+        'attachment_url',
+    ];
+
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        return $this->attachment ? asset('storage/' . $this->attachment) : null;
+    }
     
     public function user()
     {

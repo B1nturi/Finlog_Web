@@ -34,7 +34,7 @@
 
         {{-- ================= TAB 1: QUICK SINGLE TRANSACTION ================= --}}
         <div x-show="createTab === 'single'" class="mt-5">
-            <form method="POST" action="{{ route('transactions.store') }}" class="space-y-5">
+            <form method="POST" action="{{ route('transactions.store') }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
                 {{-- Type Selector Pills --}}
@@ -190,7 +190,7 @@
                     </div>
 
                     {{-- Notes --}}
-                    <div class="sm:col-span-2">
+                    <div>
                         <label for="single_notes" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                             Notes / Description (Optional)
                         </label>
@@ -201,6 +201,20 @@
                             x-model="singleTx.notes"
                             placeholder="e.g., Grocery shopping at Agora, Client retainer fee"
                             class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100 focus:ring-indigo-500 focus:border-indigo-500" />
+                    </div>
+
+                    {{-- Attachment / Receipt --}}
+                    <div>
+                        <label for="single_attachment" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            Receipt / File Attachment (Optional)
+                        </label>
+                        <input
+                            id="single_attachment"
+                            name="attachment"
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                            class="w-full text-xs text-gray-500 dark:text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/60 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-900 cursor-pointer border border-gray-300 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 py-1 px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                        <span class="text-[10px] text-gray-400 mt-0.5 block">Images, PDF, Doc (Max 10MB)</span>
                     </div>
                 </div>
 
@@ -218,7 +232,7 @@
 
         {{-- ================= TAB 2: SPEED BULK / BATCH MODE ================= --}}
         <div x-show="createTab === 'bulk'" class="mt-5">
-            <form method="POST" action="{{ route('transactions.store') }}">
+            <form method="POST" action="{{ route('transactions.store') }}" enctype="multipart/form-data">
                 @csrf
 
                 {{-- Batch Running Total Banner --}}
@@ -249,7 +263,7 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                             </button>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-1">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 pt-1">
 
                                 {{-- Date --}}
                                 <div>
@@ -348,6 +362,12 @@
                                 <div>
                                     <label class="block text-[11px] font-bold text-gray-500 uppercase">Notes</label>
                                     <input type="text" :name="'transactions[' + index + '][notes]'" x-model="row.notes" placeholder="Memo..." class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" />
+                                </div>
+
+                                {{-- Receipt Attachment --}}
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-500 uppercase">Receipt</label>
+                                    <input type="file" :name="'transactions[' + index + '][attachment]'" accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" class="mt-1 w-full text-[10px] text-gray-500 file:mr-1 file:py-1 file:px-1.5 file:rounded file:border-0 file:text-[10px] file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/60 dark:file:text-indigo-300 py-0.5 px-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg cursor-pointer" />
                                 </div>
 
                             </div>

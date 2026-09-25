@@ -11,11 +11,28 @@ use App\Models\TransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
+    /**
+     * View/download the transaction attachment.
+     */
+    public function attachment(Transaction $transaction)
+    {
+        if ($transaction->user_id !== Auth::id() || !$transaction->attachment) {
+            abort(404);
+        }
+
+        if (!Storage::disk('public')->exists($transaction->attachment)) {
+            abort(404, 'File not found.');
+        }
+
+        return Storage::disk('public')->response($transaction->attachment);
+    }
+
     /**
      * Show the form for creating a new resource or redirect to index with modal trigger.
      */
@@ -219,6 +236,8 @@ class TransactionController extends Controller
             'transactions.*.amount' => 'required|numeric|min:0.01',
             'transactions.*.transaction_date' => 'required|date',
             'transactions.*.notes' => 'nullable|string|max:1000',
+            'transactions.*.attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf,doc,docx,xls,xlsx,csv,txt|max:10240',
+            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf,doc,docx,xls,xlsx,csv,txt|max:10240',
         ]);
 
         $transactionTypes = TransactionType::whereIn(
@@ -233,8 +252,15 @@ class TransactionController extends Controller
         }
         unset($transactionData);
 
-        DB::transaction(function () use ($validated, $userId) {
-            foreach ($validated['transactions'] as $tx) {
+        DB::transaction(function () use ($request, $validated, $userId) {
+            foreach ($validated['transactions'] as $index => $tx) {
+                $attachmentPath = null;
+                if ($request->hasFile('attachment') && $index === 0) {
+                    $attachmentPath = $request->file('attachment')->store('attachments/transactions', 'public');
+                } elseif ($request->hasFile("transactions.{$index}.attachment")) {
+                    $attachmentPath = $request->file("transactions.{$index}.attachment")->store('attachments/transactions', 'public');
+                }
+
                 Transaction::create([
                     'user_id' => $userId,
                     'transaction_type_id' => $tx['transaction_type_id'],
@@ -245,6 +271,7 @@ class TransactionController extends Controller
                     'amount' => $tx['amount'],
                     'transaction_date' => $tx['transaction_date'],
                     'notes' => $tx['notes'] ?? null,
+                    'attachment' => $attachmentPath,
                 ]);
             }
         });
@@ -289,11 +316,27 @@ class TransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
+            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf,doc,docx,xls,xlsx,csv,txt|max:10240',
+            'remove_attachment' => 'nullable|boolean',
         ]);
 
         $transactionType = TransactionType::findOrFail($validated['transaction_type_id']);
         $this->validateAndNormalizeFields($validated, $transactionType);
         $this->validateCategory($validated, $transactionType, $userId);
+
+        if ($request->boolean('remove_attachment')) {
+            if ($transaction->attachment && Storage::disk('public')->exists($transaction->attachment)) {
+                Storage::disk('public')->delete($transaction->attachment);
+            }
+            $validated['attachment'] = null;
+        }
+
+        if ($request->hasFile('attachment')) {
+            if ($transaction->attachment && Storage::disk('public')->exists($transaction->attachment)) {
+                Storage::disk('public')->delete($transaction->attachment);
+            }
+            $validated['attachment'] = $request->file('attachment')->store('attachments/transactions', 'public');
+        }
 
         $transaction->update($validated);
 

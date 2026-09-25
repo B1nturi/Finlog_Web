@@ -104,6 +104,17 @@
                                         <span class="truncate max-w-xs">{{ $tx->notes }}</span>
                                     </div>
                                 @endif
+
+                                @if($tx->attachment)
+                                    <div class="pt-0.5">
+                                        <a href="{{ route('transactions.attachment', $tx) }}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 transition" title="View / Download Attachment">
+                                            <svg class="w-3 h-3 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                                            </svg>
+                                            <span>Receipt</span>
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
                         </td>
 
@@ -214,6 +225,16 @@
                         </h4>
                         @if($tx->notes)
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{{ $tx->notes }}</p>
+                        @endif
+                        @if($tx->attachment)
+                            <div class="mt-1">
+                                <a href="{{ route('transactions.attachment', $tx) }}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                    <svg class="w-3 h-3 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                                    </svg>
+                                    <span>Receipt</span>
+                                </a>
+                            </div>
                         @endif
                     </div>
                     <div class="text-lg font-black tracking-tight {{ $amountColor }}">

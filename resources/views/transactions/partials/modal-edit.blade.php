@@ -10,7 +10,7 @@
             </p>
         </div>
 
-        <form method="POST" x-bind:action="'{{ route('transactions.index') }}/' + editingTransaction.id" class="mt-5 space-y-4">
+        <form method="POST" x-bind:action="'{{ route('transactions.index') }}/' + editingTransaction.id" enctype="multipart/form-data" class="mt-5 space-y-4">
             @csrf
             @method('PUT')
 
@@ -121,6 +121,41 @@
                 <div class="sm:col-span-2">
                     <label for="edit_notes" class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Notes</label>
                     <input id="edit_notes" name="notes" type="text" class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100" x-model="editingTransaction.notes" />
+                </div>
+
+                {{-- Attachment Management --}}
+                <div class="sm:col-span-2 space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+                        Receipt / Attachment
+                    </label>
+
+                    {{-- Existing Attachment Info --}}
+                    <div x-show="editingTransaction.attachment" x-cloak class="flex items-center justify-between p-2.5 bg-gray-50 dark:bg-gray-900/60 rounded-xl border border-gray-200 dark:border-gray-700 text-xs">
+                        <div class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+                            <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                            </svg>
+                            <span class="font-medium">Current file attached</span>
+                            <a :href="editingTransaction.attachment_url || ('{{ url('/transactions') }}/' + editingTransaction.id + '/attachment')" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold ml-1">
+                                [View / Download]
+                            </a>
+                        </div>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-red-600 dark:text-red-400 hover:text-red-700">
+                            <input type="checkbox" name="remove_attachment" value="1" x-model="editingTransaction.remove_attachment" class="rounded border-gray-300 dark:border-gray-600 text-red-600 focus:ring-red-500 text-xs">
+                            <span class="text-xs font-medium">Remove file</span>
+                        </label>
+                    </div>
+
+                    {{-- Upload New / Replacement Attachment --}}
+                    <div>
+                        <input
+                            id="edit_attachment"
+                            name="attachment"
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                            class="w-full text-xs text-gray-500 dark:text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/60 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-900 cursor-pointer border border-gray-300 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 py-1 px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                        <span class="text-[10px] text-gray-400 mt-0.5 block">Upload a new file to replace or add attachment (Max 10MB)</span>
+                    </div>
                 </div>
             </div>
 
