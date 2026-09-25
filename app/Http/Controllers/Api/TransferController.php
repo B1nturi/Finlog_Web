@@ -3,32 +3,54 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Transfer;
 use App\Models\Account;
-use Illuminate\Support\Facades\Auth;
+use App\Models\Transaction;
+use App\Models\TransactionType;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class TransferController extends Controller
 {
     /**
+     * Get or cache the Transfer transaction type.
+     */
+    private function getTransferType(): TransactionType
+    {
+        return TransactionType::firstOrCreate(
+            ['operation' => 'transfer'],
+            ['name' => 'Transfer']
+        );
+    }
+
+    /**
      * Display a listing of the transfers.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $userId = Auth::id();
+        $transferType = $this->getTransferType();
 
-        // Fetch transfers with relationships for the table
-        $transfers = Transfer::with(['fromAccount', 'toAccount'])
+        $query = Transaction::with(['account', 'toAccount'])
             ->where('user_id', $userId)
-            ->orderBy('transfer_date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
+            ->where('transaction_type_id', $transferType->id);
 
-        // Fetch Accounts for the Create/Edit Dropdowns
-        // Changed from collection sortBy() to query orderBy() to ensure a flat JSON array
+        if ($request->filled('from_date')) {
+            $query->whereDate('transaction_date', '>=', $request->input('from_date'));
+        }
+
+        if ($request->filled('to_date')) {
+            $query->whereDate('transaction_date', '<=', $request->input('to_date'));
+        }
+
+        $transfers = $query->orderBy('transaction_date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->paginate((int) ($request->input('per_page', 10)));
+
         $accounts = Account::where('user_id', $userId)
-            ->orderBy('account_name')
+            ->orderBy('name')
             ->get();
 
         return response()->json([
@@ -38,29 +60,63 @@ class TransferController extends Controller
     }
 
     /**
+     * Display the specified transfer.
+     */
+    public function show(Transaction $transfer): JsonResponse
+    {
+        $transferType = $this->getTransferType();
+        if ($transfer->user_id !== Auth::id() || $transfer->transaction_type_id !== $transferType->id) {
+            return response()->json(['message' => 'Unauthorized action.'], 403);
+        }
+
+        $transfer->load(['account', 'toAccount']);
+
+        return response()->json([
+            'transfer' => $transfer,
+        ]);
+    }
+
+    /**
      * Store a newly created transfer in storage.
      */
     public function store(Request $request): JsonResponse
     {
+        $userId = Auth::id();
+        $transferType = $this->getTransferType();
+
         $request->validate([
-            'from_account_id' => 'required|exists:accounts,id',
-            'to_account_id' => 'required|exists:accounts,id|different:from_account_id',
+            'from_account_id' => [
+                'required',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
+            'to_account_id' => [
+                'required',
+                'different:from_account_id',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
             'amount' => 'required|numeric|min:0.01',
             'transfer_date' => 'required|date',
-            'notes' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf,doc,docx,xls,xlsx,csv,txt|max:10240',
         ]);
 
-        $transfer = Transfer::create([
-            'user_id' => Auth::id(),
-            'from_account_id' => $request->from_account_id,
+        $attachmentPath = null;
+        if ($request->hasFile('attachment')) {
+            $attachmentPath = $request->file('attachment')->store('attachments/transactions', 'public');
+        }
+
+        $transfer = Transaction::create([
+            'user_id' => $userId,
+            'transaction_type_id' => $transferType->id,
+            'account_id' => $request->from_account_id,
             'to_account_id' => $request->to_account_id,
             'amount' => $request->amount,
-            'transfer_date' => $request->transfer_date,
+            'transaction_date' => $request->transfer_date,
             'notes' => $request->notes,
+            'attachment' => $attachmentPath,
         ]);
 
-        // Eager load relationships so the frontend has the account names immediately
-        $transfer->load(['fromAccount', 'toAccount']);
+        $transfer->load(['account', 'toAccount', 'transactionType']);
 
         return response()->json([
             'message' => 'Transfer created successfully.',
@@ -71,26 +127,56 @@ class TransferController extends Controller
     /**
      * Update the specified transfer in storage.
      */
-    public function update(Request $request, Transfer $transfer): JsonResponse
+    public function update(Request $request, Transaction $transfer): JsonResponse
     {
-        if ($transfer->user_id !== Auth::id()) {
+        $transferType = $this->getTransferType();
+        if ($transfer->user_id !== Auth::id() || $transfer->transaction_type_id !== $transferType->id) {
             return response()->json(['message' => 'Unauthorized action.'], 403);
         }
 
+        $userId = Auth::id();
+
         $request->validate([
-            'from_account_id' => 'required|exists:accounts,id',
-            'to_account_id' => 'required|exists:accounts,id|different:from_account_id',
+            'from_account_id' => [
+                'required',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
+            'to_account_id' => [
+                'required',
+                'different:from_account_id',
+                Rule::exists('accounts', 'id')->where('user_id', $userId),
+            ],
             'amount' => 'required|numeric|min:0.01',
             'transfer_date' => 'required|date',
-            'notes' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+            'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf,doc,docx,xls,xlsx,csv,txt|max:10240',
+            'remove_attachment' => 'nullable|boolean',
         ]);
 
-        // Use only() instead of all() to prevent mass assignment vulnerabilities
-        $transfer->update($request->only([
-            'from_account_id', 'to_account_id', 'amount', 'transfer_date', 'notes'
-        ]));
+        $updateData = [
+            'account_id' => $request->from_account_id,
+            'to_account_id' => $request->to_account_id,
+            'amount' => $request->amount,
+            'transaction_date' => $request->transfer_date,
+            'notes' => $request->notes,
+        ];
 
-        $transfer->load(['fromAccount', 'toAccount']);
+        if ($request->boolean('remove_attachment')) {
+            if ($transfer->attachment && Storage::disk('public')->exists($transfer->attachment)) {
+                Storage::disk('public')->delete($transfer->attachment);
+            }
+            $updateData['attachment'] = null;
+        }
+
+        if ($request->hasFile('attachment')) {
+            if ($transfer->attachment && Storage::disk('public')->exists($transfer->attachment)) {
+                Storage::disk('public')->delete($transfer->attachment);
+            }
+            $updateData['attachment'] = $request->file('attachment')->store('attachments/transactions', 'public');
+        }
+
+        $transfer->update($updateData);
+        $transfer->load(['account', 'toAccount', 'transactionType']);
 
         return response()->json([
             'message' => 'Transfer updated successfully!',
@@ -101,9 +187,10 @@ class TransferController extends Controller
     /**
      * Remove the specified transfer from storage.
      */
-    public function destroy(Transfer $transfer): JsonResponse
+    public function destroy(Transaction $transfer): JsonResponse
     {
-        if ($transfer->user_id !== Auth::id()) {
+        $transferType = $this->getTransferType();
+        if ($transfer->user_id !== Auth::id() || $transfer->transaction_type_id !== $transferType->id) {
             return response()->json(['message' => 'Unauthorized action.'], 403);
         }
 
