@@ -39,9 +39,9 @@ class TransactionController extends Controller
         $excel->writeTemplate(
             $path,
             Account::where('user_id', $userId)->orderBy('name')->get(),
-            Category::where('user_id', $userId)->whereDoesntHave('children')->orderBy('name')->get(),
+            Category::where('user_id', $userId)->whereDoesntHave('children')->with('parent')->orderBy('type')->orderBy('name')->get(),
             Contact::where('user_id', $userId)->orderBy('name')->get(),
-            TransactionType::orderBy('name')->get()
+            TransactionType::orderBy('id')->get()
         );
 
         return response()->download($path, 'finlog-transaction-template.xlsx')->deleteFileAfterSend(true);
@@ -125,7 +125,36 @@ class TransactionController extends Controller
     private function findOptional($items, mixed $value)
     {
         $name = trim((string) $value);
-        return $name === '' ? null : $items->get(strtolower($name));
+        if ($name === '') {
+            return null;
+        }
+
+        // Direct match
+        $found = $items->get(strtolower($name));
+        if ($found) {
+            return $found;
+        }
+
+        // Handle "Parent > Child"
+        if (str_contains($name, '>')) {
+            $parts = explode('>', $name);
+            $leaf = trim(end($parts));
+            $found = $items->get(strtolower($leaf));
+            if ($found) {
+                return $found;
+            }
+        }
+
+        // Handle "Child (Parent)"
+        if (preg_match('/^(.*?)\s*\((.*?)\)$/', $name, $matches)) {
+            $leaf = trim($matches[1]);
+            $found = $items->get(strtolower($leaf));
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 
     private function applyFilters($query, Request $request, int $userId): void
@@ -500,10 +529,10 @@ class TransactionController extends Controller
         $field = ($prefix ? $prefix . '.' : '') . 'category_id';
 
         if (!$expectedType || $category->type !== $expectedType) {
-            throw ValidationException::withMessages([$field => 'This category does not match the transaction type.']);
+            throw ValidationException::withMessages([$field => "Category '{$category->name}' is an {$category->type} category, but transaction type '{$transactionType->name}' requires an {$expectedType} category."]);
         }
         if ($category->children()->exists()) {
-            throw ValidationException::withMessages([$field => 'Select a child category instead of this parent category.']);
+            throw ValidationException::withMessages([$field => "Category '{$category->name}' is a parent category. Please select one of its subcategories instead."]);
         }
     }
 
