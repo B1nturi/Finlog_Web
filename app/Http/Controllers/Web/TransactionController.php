@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Transaction;
 use App\Models\TransactionType;
+use App\Services\TransactionExcelService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +19,126 @@ use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
+    public function export(Request $request, TransactionExcelService $excel)
+    {
+        $query = Transaction::with(['account', 'toAccount', 'category', 'transactionType', 'contact'])
+            ->where('user_id', Auth::id());
+
+        $this->applyFilters($query, $request, Auth::id());
+        $transactions = $query->orderByDesc('transaction_date')->orderByDesc('created_at')->get();
+        $path = tempnam(sys_get_temp_dir(), 'finlog-export-');
+        $excel->write($path, $transactions);
+
+        return response()->download($path, 'transactions-' . date('Y-m-d') . '.xlsx')->deleteFileAfterSend(true);
+    }
+
+    public function template(TransactionExcelService $excel)
+    {
+        $userId = Auth::id();
+        $path = tempnam(sys_get_temp_dir(), 'finlog-template-');
+        $excel->writeTemplate(
+            $path,
+            Account::where('user_id', $userId)->orderBy('name')->get(),
+            Category::where('user_id', $userId)->whereDoesntHave('children')->orderBy('name')->get(),
+            Contact::where('user_id', $userId)->orderBy('name')->get(),
+            TransactionType::orderBy('name')->get()
+        );
+
+        return response()->download($path, 'finlog-transaction-template.xlsx')->deleteFileAfterSend(true);
+    }
+
+    public function import(Request $request, TransactionExcelService $excel)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx|max:10240',
+        ]);
+
+        $userId = Auth::id();
+        $accounts = Account::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
+        $categories = Category::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
+        $contacts = Contact::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
+        $types = TransactionType::all()->keyBy(fn ($item) => strtolower(trim($item->name)));
+        $rows = $excel->rows($request->file('file')->getRealPath());
+        $transactions = [];
+        $errors = [];
+
+        foreach ($rows as $index => $row) {
+            $line = $index + 2;
+            $type = $types->get(strtolower(trim((string) ($row['transaction_type'] ?? ''))));
+            $account = $accounts->get(strtolower(trim((string) ($row['account'] ?? ''))));
+            $toAccount = $this->findOptional($accounts, $row['to_account'] ?? null);
+            $category = $this->findOptional($categories, $row['category'] ?? null);
+            $contact = $this->findOptional($contacts, $row['contact'] ?? null);
+
+            if (!$type) $errors["row_{$line}"] = "Row {$line}: transaction_type does not match a valid type in the template.";
+            if (!$account) $errors["row_{$line}_account"] = "Row {$line}: account does not match one of your accounts.";
+            if ($toAccount && $account && $toAccount->id === $account->id) $errors["row_{$line}_to_account"] = "Row {$line}: to_account must differ from account.";
+            if (($row['to_account'] ?? '') !== '' && !$toAccount) $errors["row_{$line}_to_account"] = "Row {$line}: to_account does not match one of your accounts.";
+            if (($row['category'] ?? '') !== '' && !$category) $errors["row_{$line}_category"] = "Row {$line}: category does not match one of your categories.";
+            if (($row['contact'] ?? '') !== '' && !$contact) $errors["row_{$line}_contact"] = "Row {$line}: contact does not match one of your contacts.";
+
+            try {
+                $date = Carbon::parse($row['transaction_date'] ?? '');
+            } catch (\Throwable) {
+                $date = null;
+                $errors["row_{$line}_date"] = "Row {$line}: transaction_date must be a valid date such as 2026-09-25.";
+            }
+
+            if (!is_numeric($row['amount'] ?? null) || (float) $row['amount'] < 0.01) {
+                $errors["row_{$line}_amount"] = "Row {$line}: amount must be at least 0.01.";
+            }
+            if (!$type || !$account || !$date) continue;
+
+            $transaction = [
+                'transaction_type_id' => $type->id,
+                'account_id' => $account->id,
+                'to_account_id' => $toAccount?->id,
+                'category_id' => $category?->id,
+                'contact_id' => $contact?->id,
+                'amount' => $row['amount'],
+                'transaction_date' => $date->toDateString(),
+                'notes' => $row['notes'] ?? null,
+            ];
+
+            try {
+                $this->validateAndNormalizeFields($transaction, $type, "row_{$line}");
+                $this->validateCategory($transaction, $type, $userId, "row_{$line}");
+            } catch (ValidationException $exception) {
+                $errors = array_merge($errors, $exception->errors());
+            }
+
+            $transactions[] = $transaction;
+        }
+
+        if (!$rows) $errors['file'] = 'The workbook has no transaction rows.';
+        if ($errors) throw ValidationException::withMessages($errors);
+
+        DB::transaction(function () use ($transactions, $userId) {
+            foreach ($transactions as $transaction) {
+                Transaction::create(array_merge($transaction, ['user_id' => $userId]));
+            }
+        });
+
+        return redirect()->route('transactions.index')->with('status', count($transactions) . ' transactions imported successfully!');
+    }
+
+    private function findOptional($items, mixed $value)
+    {
+        $name = trim((string) $value);
+        return $name === '' ? null : $items->get(strtolower($name));
+    }
+
+    private function applyFilters($query, Request $request, int $userId): void
+    {
+        if ($request->filled('type_id')) $query->where('transaction_type_id', $request->input('type_id'));
+        if ($request->filled('account_id')) $query->where(fn ($q) => $q->where('account_id', $request->input('account_id'))->orWhere('to_account_id', $request->input('account_id')));
+        if ($request->filled('category_id')) $query->where('category_id', $request->input('category_id'));
+        if ($request->filled('contact_id')) $query->where('contact_id', $request->input('contact_id'));
+        if ($request->filled('from_date')) $query->whereDate('transaction_date', '>=', $request->input('from_date'));
+        if ($request->filled('to_date')) $query->whereDate('transaction_date', '<=', $request->input('to_date'));
+        if ($request->filled('search')) $query->where('notes', 'like', '%' . $request->input('search') . '%');
+    }
+
     /**
      * View/download the transaction attachment.
      */
