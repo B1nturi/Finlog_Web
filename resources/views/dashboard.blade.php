@@ -69,6 +69,78 @@
             </div>
         </div>
 
+        @php
+            $chartWidth = 640;
+            $chartHeight = 240;
+            $chartMax = max(1, collect($monthlyTrend)->flatMap(fn ($month) => [$month['income'], $month['expense']])->max() * 1.15);
+            $chartX = fn ($index) => 28 + ($index * (($chartWidth - 48) / max(1, count($monthlyTrend) - 1)));
+            $chartY = fn ($amount) => $chartHeight - 28 - (($amount / $chartMax) * ($chartHeight - 56));
+            $trendPoints = fn ($key) => collect($monthlyTrend)->values()->map(fn ($month, $index) => $chartX($index) . ',' . $chartY($month[$key]))->implode(' ');
+            $expenseTotal = max(1, (float) $monthlyExpense);
+        @endphp
+
+        {{-- === Visual Insights === --}}
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
+            <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                <div class="flex flex-col gap-2 border-b border-gray-100 px-6 py-5 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-500 dark:text-indigo-400">Cashflow rhythm</p>
+                        <h3 class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100">Income vs expenses</h3>
+                    </div>
+                    <div class="flex items-center gap-4 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Income</span>
+                        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>Expenses</span>
+                    </div>
+                </div>
+                <div class="px-4 pb-5 pt-4 sm:px-6">
+                    <div class="overflow-x-auto">
+                        <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" class="h-64 min-w-[560px] w-full" role="img" aria-label="Income and expenses over the last six months">
+                            @foreach([0, 0.25, 0.5, 0.75, 1] as $grid)
+                                <line x1="28" x2="{{ $chartWidth - 20 }}" y1="{{ $chartY($chartMax * $grid) }}" y2="{{ $chartY($chartMax * $grid) }}" stroke="currentColor" class="text-gray-100 dark:text-gray-700" stroke-width="1" />
+                            @endforeach
+                            <polyline points="{{ $trendPoints('income') }}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                            <polyline points="{{ $trendPoints('expense') }}" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                            @foreach($monthlyTrend as $index => $month)
+                                <circle cx="{{ $chartX($index) }}" cy="{{ $chartY($month['income']) }}" r="4" fill="#10b981" stroke="white" stroke-width="2" />
+                                <circle cx="{{ $chartX($index) }}" cy="{{ $chartY($month['expense']) }}" r="4" fill="#f43f5e" stroke="white" stroke-width="2" />
+                                <text x="{{ $chartX($index) }}" y="{{ $chartHeight - 7 }}" text-anchor="middle" class="fill-gray-400 text-[11px] dark:fill-gray-500">{{ $month['label'] }}</text>
+                            @endforeach
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-rose-500 dark:text-rose-400">This month</p>
+                        <h3 class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100">Where money went</h3>
+                    </div>
+                    <div class="rounded-xl bg-rose-50 px-3 py-2 text-right dark:bg-rose-950/40">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-rose-500">Total</p>
+                        <p class="text-sm font-black text-rose-600 dark:text-rose-400">৳{{ number_format($monthlyExpense, 0) }}</p>
+                    </div>
+                </div>
+                <div class="mt-7 space-y-5">
+                    @forelse($expenseBreakdown as $category => $amount)
+                        <div>
+                            <div class="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                                <span class="truncate font-semibold text-gray-700 dark:text-gray-300">{{ $category }}</span>
+                                <span class="shrink-0 font-bold text-gray-900 dark:text-gray-100">৳{{ number_format($amount, 0) }}</span>
+                            </div>
+                            <div class="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+                                <div class="h-full rounded-full bg-rose-500" style="width: {{ min(100, ($amount / $expenseTotal) * 100) }}%"></div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 text-sm text-gray-400 dark:border-gray-700 dark:text-gray-500">
+                            No expenses recorded this month.
+                        </div>
+                    @endforelse
+                </div>
+            </section>
+        </div>
+
         <!-- === Main Content: Recent Activity === -->
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 overflow-hidden shadow-lg sm:rounded-xl">
             <div class="p-8">
@@ -98,22 +170,23 @@
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
                                             <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                                {{ $transaction->category->category_name ?? 'Uncategorized' }}
+                                                {{ $transaction->category->name ?? 'Uncategorized' }}
                                             </span>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
-                                            {{ $transaction->account->account_name ?? 'Unknown' }}
+                                            {{ $transaction->account->name ?? 'Unknown' }}
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-right">
                                             @php
-                                                $colorClass = match($transaction->type) {
+                                                $typeName = strtolower($transaction->transactionType?->name ?? '');
+                                                $colorClass = match($typeName) {
                                                     'income' => 'text-green-600 dark:text-green-400',
                                                     'expense' => 'text-red-600 dark:text-red-400',
                                                     'transfer' => 'text-blue-600 dark:text-blue-400',
                                                     default => 'text-gray-600'
                                                 };
-                                                $sign = $transaction->type == 'expense' ? '-' : '+';
-                                                if($transaction->type == 'transfer') $sign = '';
+                                                $sign = $typeName === 'expense' ? '-' : '+';
+                                                if($typeName === 'transfer') $sign = '';
                                             @endphp
                                             <span class="text-sm font-bold {{ $colorClass }}">
                                                 {{ $sign }}৳{{ number_format($transaction->amount, 2) }}

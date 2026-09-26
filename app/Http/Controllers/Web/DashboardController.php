@@ -49,6 +49,35 @@ class DashboardController extends Controller
             ->whereYear('transaction_date', $now->year)
             ->sum('amount');
 
+        $monthlyTrend = collect(range(5, 0))->map(function (int $monthsAgo) use ($now, $userId, $addTypeIds, $subtractTypeIds) {
+            $month = $now->copy()->subMonths($monthsAgo);
+
+            return [
+                'label' => $month->format('M'),
+                'income' => (float) Transaction::where('user_id', $userId)
+                    ->whereIn('transaction_type_id', $addTypeIds)
+                    ->whereMonth('transaction_date', $month->month)
+                    ->whereYear('transaction_date', $month->year)
+                    ->sum('amount'),
+                'expense' => (float) Transaction::where('user_id', $userId)
+                    ->whereIn('transaction_type_id', $subtractTypeIds)
+                    ->whereMonth('transaction_date', $month->month)
+                    ->whereYear('transaction_date', $month->year)
+                    ->sum('amount'),
+            ];
+        });
+
+        $expenseBreakdown = Transaction::with('category')
+            ->where('user_id', $userId)
+            ->whereIn('transaction_type_id', $subtractTypeIds)
+            ->whereMonth('transaction_date', $now->month)
+            ->whereYear('transaction_date', $now->year)
+            ->get()
+            ->groupBy(fn ($transaction) => $transaction->category?->name ?? 'Uncategorized')
+            ->map(fn ($transactions) => (float) $transactions->sum('amount'))
+            ->sortDesc()
+            ->take(5);
+
         // 4. Accounts and Activity
         $activeAccounts = Account::where('user_id', $userId)->count();
         
@@ -60,10 +89,9 @@ class DashboardController extends Controller
             ->get();
 
         // 5. Savings Rate Calculation (Current Month)
-        $savingsRate = 0;
-        // if ($monthlyIncome > 0) {
-        //     $savingsRate = (($monthlyIncome - $monthlyExpense) / $monthlyIncome) * 100;
-        // }
+        $savingsRate = $monthlyIncome > 0
+            ? (($monthlyIncome - $monthlyExpense) / $monthlyIncome) * 100
+            : 0;
 
         return view('dashboard', compact(
             'totalBalance', 
@@ -73,7 +101,9 @@ class DashboardController extends Controller
             'monthlyExpense',
             'activeAccounts',
             'recentTransactions',
-            'savingsRate'
+            'savingsRate',
+            'monthlyTrend',
+            'expenseBreakdown'
         ));
     }
 }

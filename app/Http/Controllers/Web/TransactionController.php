@@ -92,7 +92,7 @@ class TransactionController extends Controller
     private function validateImportFile(Request $request, TransactionExcelService $excel, int $userId): array
     {
         $accounts = Account::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
-        $categories = Category::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
+        $categories = Category::where('user_id', $userId)->get()->groupBy(fn ($item) => strtolower(trim($item->name)));
         $contacts = Contact::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
         $types = TransactionType::all()->keyBy(fn ($item) => strtolower(trim($item->name)));
         $rows = $excel->rows($request->file('file')->getRealPath());
@@ -104,7 +104,8 @@ class TransactionController extends Controller
             $type = $types->get(strtolower(trim((string) ($row['transaction_type'] ?? ''))));
             $account = $accounts->get(strtolower(trim((string) ($row['account'] ?? ''))));
             $toAccount = $this->findOptional($accounts, $row['to_account'] ?? null);
-            $category = $this->findOptional($categories, $row['category'] ?? null);
+            $expectedCategoryType = $type?->name === 'Income' ? 'Income' : ($type?->name === 'Expense' ? 'Expense' : null);
+            $category = $this->findOptionalCategory($categories, $row['category'] ?? null, $expectedCategoryType);
             $contact = $this->findOptional($contacts, $row['contact'] ?? null);
 
             if (!$type) $errors["row_{$line}"] = "Row {$line}: transaction_type does not match a valid type in the template.";
@@ -181,6 +182,38 @@ class TransactionController extends Controller
             if ($found) {
                 return $found;
             }
+        }
+
+        return null;
+    }
+
+    private function findOptionalCategory($categories, mixed $value, ?string $expectedType)
+    {
+        $find = function (string $name) use ($categories, $expectedType) {
+            return $categories->get(strtolower(trim($name)), collect())
+                ->first(fn (Category $category) => !$expectedType || $category->type === $expectedType);
+        };
+
+        $name = trim((string) $value);
+        if ($name === '') {
+            return null;
+        }
+
+        $found = $find($name);
+        if ($found) {
+            return $found;
+        }
+
+        if (str_contains($name, '>')) {
+            $parts = explode('>', $name);
+            $found = $find(trim(end($parts)));
+            if ($found) {
+                return $found;
+            }
+        }
+
+        if (preg_match('/^(.*?)\s*\((.*?)\)$/', $name, $matches)) {
+            return $find(trim($matches[1]));
         }
 
         return null;
