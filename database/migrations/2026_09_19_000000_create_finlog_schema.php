@@ -115,7 +115,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
             $table->softDeletes();
-            $table->unique(['user_id', 'name', 'deleted_at']);
+            $table->unique(['user_id', 'name', 'type', 'deleted_at']);
         });
 
         Schema::create('menus', function (Blueprint $table) {

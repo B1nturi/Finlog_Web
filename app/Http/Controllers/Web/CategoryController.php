@@ -38,6 +38,7 @@ class CategoryController extends Controller
                 'string', 
                 'max:255', 
                 Rule::unique('categories', 'name')
+                    ->where('type', $request->type)
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at'),
             ],
@@ -87,6 +88,7 @@ class CategoryController extends Controller
                 'max:255', 
                 Rule::unique('categories', 'name')
                     ->ignore($category->id)
+                    ->where('type', $request->type)
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
