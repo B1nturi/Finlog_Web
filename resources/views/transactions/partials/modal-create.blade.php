@@ -1,5 +1,5 @@
 {{-- ==================== CREATE TRANSACTIONS MODAL (DUAL MODE) ==================== --}}
-<x-modal name="create-transaction-modal" :show="$errors->any()" maxWidth="4xl" focusable>
+<x-modal name="create-transaction-modal" :show="$errors->any() && !session('import_modal')" maxWidth="4xl" focusable>
     <div class="p-6">
         {{-- Modal Title & Mode Switcher Tabs --}}
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-gray-200 dark:border-gray-700 gap-3">

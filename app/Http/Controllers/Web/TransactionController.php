@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
@@ -54,6 +55,42 @@ class TransactionController extends Controller
         ]);
 
         $userId = Auth::id();
+        [$transactions, $errors] = $this->validateImportFile($request, $excel, $userId);
+
+        if ($errors) {
+            return back()->withErrors($errors)->with('import_modal', true);
+        }
+
+        DB::transaction(function () use ($transactions, $userId) {
+            foreach ($transactions as $transaction) {
+                Transaction::create(array_merge($transaction, ['user_id' => $userId]));
+            }
+        });
+
+        return redirect()->route('transactions.index')->with('status', count($transactions) . ' transactions imported successfully!');
+    }
+
+    public function previewImport(Request $request, TransactionExcelService $excel)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|mimes:xlsx|max:10240',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()->all()], 422);
+        }
+
+        [$transactions, $errors] = $this->validateImportFile($request, $excel, Auth::id());
+
+        return response()->json([
+            'valid' => !$errors,
+            'errors' => array_values($errors),
+            'count' => count($transactions),
+        ], $errors ? 422 : 200);
+    }
+
+    private function validateImportFile(Request $request, TransactionExcelService $excel, int $userId): array
+    {
         $accounts = Account::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
         $categories = Category::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
         $contacts = Contact::where('user_id', $userId)->get()->keyBy(fn ($item) => strtolower(trim($item->name)));
@@ -111,15 +148,7 @@ class TransactionController extends Controller
         }
 
         if (!$rows) $errors['file'] = 'The workbook has no transaction rows.';
-        if ($errors) throw ValidationException::withMessages($errors);
-
-        DB::transaction(function () use ($transactions, $userId) {
-            foreach ($transactions as $transaction) {
-                Transaction::create(array_merge($transaction, ['user_id' => $userId]));
-            }
-        });
-
-        return redirect()->route('transactions.index')->with('status', count($transactions) . ' transactions imported successfully!');
+        return [$transactions, $errors];
     }
 
     private function findOptional($items, mixed $value)

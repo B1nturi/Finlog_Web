@@ -335,6 +335,7 @@
         @include('transactions.partials.modal-create')
         @include('transactions.partials.modal-edit')
         @include('transactions.partials.modal-import')
+        @stack('quick-reference-guide')
 
     </div>
 </x-app-layout>
