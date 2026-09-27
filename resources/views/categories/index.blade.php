@@ -40,6 +40,57 @@
                 </div>
             @endif
 
+            <!-- Category Filters -->
+            <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+                <div class="flex flex-col gap-1 mb-4">
+                    <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">Find a category</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Search by name or narrow the list by type and hierarchy.</p>
+                </div>
+
+                <form method="GET" action="{{ route('categories.index') }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 items-end">
+                    <div class="xl:col-span-2">
+                        <x-input-label for="category_search" :value="__('Search')" />
+                        <x-text-input id="category_search" name="search" type="search" class="mt-1 block w-full" :value="$search" placeholder="Search category names" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="category_type" :value="__('Type')" />
+                        <select id="category_type" name="type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                            <option value="">All types</option>
+                            <option value="Income" {{ $type === 'Income' ? 'selected' : '' }}>Income</option>
+                            <option value="Expense" {{ $type === 'Expense' ? 'selected' : '' }}>Expense</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <x-input-label for="category_hierarchy" :value="__('Structure')" />
+                        <select id="category_hierarchy" name="hierarchy" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                            <option value="all" {{ $hierarchy === 'all' ? 'selected' : '' }}>All categories</option>
+                            <option value="root" {{ $hierarchy === 'root' ? 'selected' : '' }}>Root categories</option>
+                            <option value="child" {{ $hierarchy === 'child' ? 'selected' : '' }}>Child categories</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <x-input-label for="category_parent" :value="__('Parent')" />
+                        <select id="category_parent" name="parent_id" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                            <option value="">Any parent</option>
+                            @foreach($parentCategories as $parentOption)
+                                <option value="{{ $parentOption->id }}" {{ (string) $parentId === (string) $parentOption->id ? 'selected' : '' }}>{{ $parentOption->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-3 md:col-span-2 xl:col-span-5">
+                        <x-primary-button>{{ __('Apply filters') }}</x-primary-button>
+                        @if ($search !== '' || in_array($type, ['Income', 'Expense'], true) || $hierarchy !== 'all' || is_numeric($parentId))
+                            <a href="{{ route('categories.index') }}" class="text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400">Clear filters</a>
+                        @endif
+                        <span class="ml-auto text-sm text-gray-500 dark:text-gray-400">{{ $categories->total() }} {{ $categories->total() === 1 ? 'category' : 'categories' }}</span>
+                    </div>
+                </form>
+            </div>
+
             <!-- Categories Table -->
             <div class="bg-white dark:bg-gray-800 shadow-xl sm:rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700">
                 <div class="overflow-x-auto">
@@ -92,7 +143,11 @@
                             @empty
                                 <tr>
                                     <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                                        No categories found. Add one above!
+                                        @if ($search !== '' || in_array($type, ['Income', 'Expense'], true) || $hierarchy !== 'all' || is_numeric($parentId))
+                                            No categories match these filters. Try broadening your search.
+                                        @else
+                                            No categories found. Add one above!
+                                        @endif
                                     </td>
                                 </tr>
                             @endforelse

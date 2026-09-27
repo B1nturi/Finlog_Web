@@ -13,18 +13,43 @@ class CategoryController extends Controller
     /**
      * Display a listing of the categories.
      */
-    public function index()
+    public function index(Request $request)
     {
-        // Fetch categories, usually common to the system or per user?
-        // Assuming categories are global based on your schema (no user_id), 
-        // but often they are distinct. I will just fetch all for now.
-        $categories = Category::where('user_id', Auth::id())->orderBy('created_at', 'desc')->paginate(10);
+        $search = trim((string) $request->input('search', ''));
+        $type = $request->input('type');
+        $hierarchy = $request->input('hierarchy', 'all');
+        $parentId = $request->input('parent_id');
+
+        if (!in_array($hierarchy, ['all', 'root', 'child'], true)) {
+            $hierarchy = 'all';
+        }
+
+        $categoriesQuery = Category::with('parent')
+            ->where('user_id', Auth::id())
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->when(in_array($type, ['Income', 'Expense'], true), fn ($query) => $query->where('type', $type))
+            ->when($hierarchy === 'root', fn ($query) => $query->whereNull('parent_id'))
+            ->when($hierarchy === 'child', fn ($query) => $query->whereNotNull('parent_id'))
+            ->when(is_numeric($parentId), fn ($query) => $query->where('parent_id', (int) $parentId));
+
+        $categories = $categoriesQuery
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
         $parentCategories = Category::where('user_id', Auth::id())
             ->where('can_be_parent', true)
             ->orderBy('name')
             ->get();
 
-        return view('categories.index', compact('categories', 'parentCategories'));
+        return view('categories.index', compact(
+            'categories',
+            'parentCategories',
+            'search',
+            'type',
+            'hierarchy',
+            'parentId'
+        ));
     }
 
     /**
