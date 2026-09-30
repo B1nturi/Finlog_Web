@@ -45,14 +45,27 @@
             <div class="flex items-center flex-wrap gap-2">
                 <span class="text-xs text-gray-500 dark:text-gray-400 font-medium mr-1">Type:</span>
 
-                <a href="{{ route('transactions.index', request()->except('type_id')) }}"
-                    class="px-3 py-1.5 rounded-xl text-xs font-semibold transition {{ !request('type_id') ? 'bg-indigo-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600' }}">
+                <a href="{{ route('transactions.index', request()->except(['type_id', 'debt_loans'])) }}"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold transition {{ !request('type_id') && !request('debt_loans') ? 'bg-indigo-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600' }}">
                     All
                 </a>
 
-                @foreach($transactionTypes as $type)
+                <a href="{{ route('transactions.index', array_merge(request()->except('type_id'), ['debt_loans' => 1])) }}"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold transition {{ request('debt_loans') ? 'bg-indigo-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600' }}">
+                    Debt/Loans
+                </a>
+
+                @php
+                    $visibleTypeNames = request('debt_loans')
+                        ? ['Borrow', 'Lend', 'Repay', 'Collect']
+                        : ['Income', 'Expense', 'Transfer'];
+                @endphp
+                @foreach($transactionTypes->whereIn('name', $visibleTypeNames) as $type)
                     @php
                         $typeParams = array_merge(request()->query(), ['type_id' => $type->id]);
+                        if (!request('debt_loans')) {
+                            unset($typeParams['debt_loans']);
+                        }
                         if (request('category_id')) {
                             $catType = $categoryTypeMap[request('category_id')] ?? null;
                             if (in_array($type->name, ['Income', 'Expense']) && $catType && $catType !== $type->name) {

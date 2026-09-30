@@ -7,6 +7,7 @@
                 $categoryTypeMap[$child->id] = $child->type;
             }
         }
+        $isDebtLoans = request()->boolean('debt_loans');
         $selectedType = request('type_id') ? $transactionTypes->firstWhere('id', request('type_id')) : null;
     @endphp
 
@@ -243,10 +244,10 @@
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h2 class="font-bold text-3xl text-gray-900 dark:text-gray-100 tracking-tight">
-                        {{ __('Transactions') }}
+                        {{ $isDebtLoans ? __('Debt / Loans') : __('Transactions') }}
                     </h2>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        Track, filter, and record all income, expenses, and account transfers.
+                        {{ $isDebtLoans ? 'Track Borrow, Lend, Repay, and Collect activity.' : 'Track, filter, and record income, expenses, and account transfers.' }}
                     </p>
                 </div>
 
@@ -275,7 +276,7 @@
                     </button>
 
                     <a
-                        href="{{ route('transactions.export') }}"
+                        href="{{ route('transactions.export', request()->query()) }}"
                         class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl font-medium text-xs text-gray-700 dark:text-gray-200 uppercase tracking-wider shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition ease-in-out duration-150">
                         <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4 4m0 0l-4-4m4 4V4"></path>

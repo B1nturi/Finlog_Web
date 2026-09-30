@@ -21,6 +21,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('categories', CategoryController::class)->except(['create', 'edit']);
     Route::resource('contacts', ContactController::class)->except(['create', 'edit']);
     Route::get('/transactions/create', [TransactionController::class, 'create'])->name('transactions.create');
+    Route::get('/transactions/debt-loans', [TransactionController::class, 'debtLoans'])->name('transactions.debt-loans');
     Route::get('/transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
     Route::get('/transactions/template', [TransactionController::class, 'template'])->name('transactions.template');
     Route::post('/transactions/import/preview', [TransactionController::class, 'previewImport'])->name('transactions.import.preview');

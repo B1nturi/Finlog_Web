@@ -221,6 +221,10 @@ class TransactionController extends Controller
 
     private function applyFilters($query, Request $request, int $userId): void
     {
+        $typeNames = $request->boolean('debt_loans')
+            ? ['Borrow', 'Lend', 'Repay', 'Collect']
+            : ['Income', 'Expense', 'Transfer'];
+        $query->whereHas('transactionType', fn ($typeQuery) => $typeQuery->whereIn('name', $typeNames));
         if ($request->filled('type_id')) $query->where('transaction_type_id', $request->input('type_id'));
         if ($request->filled('account_id')) $query->where(fn ($q) => $q->where('account_id', $request->input('account_id'))->orWhere('to_account_id', $request->input('account_id')));
         if ($request->filled('category_id')) $query->where('category_id', $request->input('category_id'));
@@ -254,6 +258,11 @@ class TransactionController extends Controller
         return redirect()->route('transactions.index', array_merge($request->query(), ['open_create' => 1]));
     }
 
+    public function debtLoans()
+    {
+        return redirect()->route('transactions.index', ['debt_loans' => 1]);
+    }
+
     /**
      * Display a listing of the transactions.
      */
@@ -263,6 +272,11 @@ class TransactionController extends Controller
 
         $query = Transaction::with(['account', 'toAccount', 'category', 'transactionType', 'contact'])
             ->where('user_id', $userId);
+
+        $typeNames = $request->boolean('debt_loans')
+            ? ['Borrow', 'Lend', 'Repay', 'Collect']
+            : ['Income', 'Expense', 'Transfer'];
+        $query->whereHas('transactionType', fn ($typeQuery) => $typeQuery->whereIn('name', $typeNames));
 
         // Apply Transaction Type Filter
         if ($request->filled('type_id')) {
