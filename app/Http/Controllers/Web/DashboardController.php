@@ -23,9 +23,13 @@ class DashboardController extends Controller
         // 1. Total balance across all accounts
         $addTypeIds = TransactionType::where('operation', 'add')->pluck('id');
         $subtractTypeIds = TransactionType::where('operation', 'subtract')->pluck('id');
+        $accounts = Account::where('user_id', $userId)
+            ->orderBy('name')
+            ->get();
 
-        $totalBalance = (float) Transaction::where('user_id', $userId)->whereIn('transaction_type_id', $addTypeIds)->sum('amount')
-            - (float) Transaction::where('user_id', $userId)->whereIn('transaction_type_id', $subtractTypeIds)->sum('amount');
+        $totalBalance = (float) $accounts
+            ->where('exclude_from_total', false)
+            ->sum(fn ($account) => $account->balance);
 
         // 2. All-time stats
         $totalIncome = Transaction::where('user_id', $userId)
@@ -79,7 +83,7 @@ class DashboardController extends Controller
             ->take(5);
 
         // 4. Accounts and Activity
-        $activeAccounts = Account::where('user_id', $userId)->count();
+        $activeAccounts = $accounts->count();
         
         $recentTransactions = Transaction::with(['account', 'category'])
             ->where('user_id', $userId)
@@ -100,6 +104,7 @@ class DashboardController extends Controller
             'monthlyIncome',
             'monthlyExpense',
             'activeAccounts',
+            'accounts',
             'recentTransactions',
             'savingsRate',
             'monthlyTrend',

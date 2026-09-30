@@ -42,11 +42,13 @@ class AccountController extends Controller
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
+            'exclude_from_total' => ['boolean'],
         ]);
 
         Account::create([
             'user_id' => Auth::id(),
             'name' => $request->name,
+            'exclude_from_total' => $request->boolean('exclude_from_total'),
         ]);
 
         return redirect()->route('accounts.index')
@@ -72,9 +74,13 @@ class AccountController extends Controller
                     ->where('user_id', Auth::id())
                     ->whereNull('deleted_at')
             ],
+            'exclude_from_total' => ['boolean'],
         ]);
 
-        $account->update($request->only('name'));
+        $account->update([
+            'name' => $request->name,
+            'exclude_from_total' => $request->boolean('exclude_from_total'),
+        ]);
 
         return redirect()->route('accounts.index')
             ->with('status', 'Account updated successfully!');

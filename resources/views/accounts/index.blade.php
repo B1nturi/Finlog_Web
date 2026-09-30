@@ -1,10 +1,11 @@
 <x-app-layout>
     <!-- Alpine Data Context for Editing -->
     <div x-data="{
-        editingAccount: { id: null, name: '' },
+        editingAccount: { id: null, name: '', exclude_from_total: false },
         openEditModal(account) {
             this.editingAccount.id = account.id;
             this.editingAccount.name = account.name;
+            this.editingAccount.exclude_from_total = Boolean(account.exclude_from_total);
             $dispatch('open-modal', 'edit-account-modal');
         }
     }">
@@ -47,6 +48,9 @@
                                 <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                     Balance
                                 </th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    Total Balance
+                                </th>
                                 <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                     Actions
                                 </th>
@@ -64,6 +68,13 @@
                                         <div class="text-sm font-medium text-gray-900 dark:text-gray-100">
                                             ৳{{ number_format($account->balance, 2) }}
                                         </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        @if($account->exclude_from_total)
+                                            <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Excluded</span>
+                                        @else
+                                            <span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Included</span>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                         <!-- Edit Button (Triggers Alpine Function) -->
@@ -85,7 +96,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="3" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                                    <td colspan="4" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                                         No accounts found. Add one above!
                                     </td>
                                 </tr>
@@ -122,6 +133,14 @@
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
 
+                    <label class="flex items-start gap-3">
+                        <input type="checkbox" name="exclude_from_total" value="1" class="mt-1 rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Exclude from total balance</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">Use for reserved money, such as cash kept at home.</span>
+                        </span>
+                    </label>
+
                     <div class="mt-6 flex justify-end gap-3">
                         <x-secondary-button x-on:click="$dispatch('close')">
                             {{ 'Cancel' }}
@@ -157,6 +176,14 @@
                         <x-text-input id="edit_account_name" name="name" type="text" class="mt-1 block w-full" x-model="editingAccount.name" required />
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
+
+                    <label class="flex items-start gap-3">
+                        <input type="checkbox" name="exclude_from_total" value="1" x-model="editingAccount.exclude_from_total" class="mt-1 rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Exclude from total balance</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">Keep this account's balance separate from the main total.</span>
+                        </span>
+                    </label>
 
                     <div class="mt-6 flex justify-end gap-3">
                         <x-secondary-button x-on:click="$dispatch('close')">

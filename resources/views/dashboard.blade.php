@@ -69,6 +69,35 @@
             </div>
         </div>
 
+        {{-- === Balance by Account === --}}
+        <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-500 dark:text-indigo-400">Your money</p>
+                    <h3 class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100">Balance by account</h3>
+                </div>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Total across all accounts: <span class="font-bold text-gray-900 dark:text-gray-100">৳{{ number_format($totalBalance, 2) }}</span></p>
+            </div>
+
+            <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @forelse($accounts as $account)
+                    <a href="{{ route('transactions.index', ['account_id' => $account->id]) }}" class="group flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-gray-700 dark:bg-gray-900/50 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/30">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                                </svg>
+                            </span>
+                            <span class="truncate text-sm font-semibold text-gray-800 dark:text-gray-200">{{ $account->name }}</span>
+                        </div>
+                        <span class="shrink-0 text-base font-black text-gray-900 group-hover:text-indigo-700 dark:text-gray-100 dark:group-hover:text-indigo-300">৳{{ number_format($account->balance, 2) }}</span>
+                    </a>
+                @empty
+                    <p class="text-sm text-gray-500 dark:text-gray-400">No accounts created yet.</p>
+                @endforelse
+            </div>
+        </section>
+
         @php
             $chartWidth = 640;
             $chartHeight = 240;

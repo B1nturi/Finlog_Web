@@ -28,11 +28,13 @@ class AccountController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'exclude_from_total' => 'boolean',
         ]);
 
         $account = Account::create([
             'user_id' => Auth::id(),
             'name' => $request->name,
+            'exclude_from_total' => $request->boolean('exclude_from_total'),
         ]);
 
         return response()->json([
@@ -53,9 +55,13 @@ class AccountController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
+            'exclude_from_total' => 'boolean',
         ]);
 
-        $account->update($request->only('name'));
+        $account->update([
+            'name' => $request->name,
+            'exclude_from_total' => $request->boolean('exclude_from_total'),
+        ]);
 
         return response()->json([
             'message' => 'Account updated successfully!',

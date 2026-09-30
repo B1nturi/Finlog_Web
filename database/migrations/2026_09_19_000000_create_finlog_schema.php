@@ -90,6 +90,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name');
+            $table->boolean('exclude_from_total')->default(false);
             $table->timestamps();
             $table->softDeletes();
             $table->unique(['user_id', 'name', 'deleted_at']);

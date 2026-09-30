@@ -12,6 +12,11 @@ class Account extends Model
     protected $fillable = [
         'user_id',
         'name',
+        'exclude_from_total',
+    ];
+
+    protected $casts = [
+        'exclude_from_total' => 'boolean',
     ];
 
     protected $appends = ['balance'];

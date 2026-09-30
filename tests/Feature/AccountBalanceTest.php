@@ -52,4 +52,39 @@ class AccountBalanceTest extends TestCase
 
         $this->assertSame(-55.0, $wallet->fresh()->balance);
     }
+
+    public function test_excluded_accounts_are_not_part_of_the_dashboard_total(): void
+    {
+        $user = User::factory()->create();
+        $wallet = Account::create(['user_id' => $user->id, 'name' => 'Wallet']);
+        $homeCash = Account::create([
+            'user_id' => $user->id,
+            'name' => 'Home Cash',
+            'exclude_from_total' => true,
+        ]);
+        $income = TransactionType::create(['name' => 'Income', 'operation' => 'add']);
+        $transfer = TransactionType::create(['name' => 'Transfer', 'operation' => 'transfer']);
+
+        Transaction::create([
+            'user_id' => $user->id,
+            'transaction_type_id' => $income->id,
+            'account_id' => $wallet->id,
+            'amount' => 100,
+            'transaction_date' => '2026-09-19',
+        ]);
+        Transaction::create([
+            'user_id' => $user->id,
+            'transaction_type_id' => $transfer->id,
+            'account_id' => $wallet->id,
+            'to_account_id' => $homeCash->id,
+            'amount' => 30,
+            'transaction_date' => '2026-09-19',
+        ]);
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertViewHas('totalBalance', 70.0);
+        $this->assertSame(70.0, $wallet->fresh()->balance);
+        $this->assertSame(30.0, $homeCash->fresh()->balance);
+    }
 }

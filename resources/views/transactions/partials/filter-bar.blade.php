@@ -113,7 +113,7 @@
                         @if(!$selectedType)<optgroup label="── Expense Categories ──">@endif
                         @foreach($categories->where('type', 'Expense') as $cat)
                             <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }} class="font-bold">
-                                {{ $cat->name }}
+                                {{ $cat->name }} ({{ $cat->type }})
                             </option>
                             @foreach($cat->children->where('type', 'Expense') as $child)
                                 <option value="{{ $child->id }}" {{ request('category_id') == $child->id ? 'selected' : '' }}>
@@ -128,7 +128,7 @@
                         @if(!$selectedType)<optgroup label="── Income Categories ──">@endif
                         @foreach($categories->where('type', 'Income') as $cat)
                             <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }} class="font-bold">
-                                {{ $cat->name }}
+                                {{ $cat->name }} ({{ $cat->type }})
                             </option>
                             @foreach($cat->children->where('type', 'Income') as $child)
                                 <option value="{{ $child->id }}" {{ request('category_id') == $child->id ? 'selected' : '' }}>
