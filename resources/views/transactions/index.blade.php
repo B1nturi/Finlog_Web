@@ -251,7 +251,7 @@
                     </p>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center flex-wrap gap-2 sm:gap-3">
                     {{-- Quick Reference Guide Button --}}
                     <button
                         type="button"
@@ -299,7 +299,7 @@
             </div>
         </x-slot>
 
-        <div class="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="space-y-6">
 
             {{-- Alert / Status Notifications --}}
             @if (session('status'))

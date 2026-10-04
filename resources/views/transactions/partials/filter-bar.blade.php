@@ -27,7 +27,7 @@
             </div>
 
             {{-- Date Quick Presets --}}
-            <div class="flex items-center flex-wrap gap-1.5 text-xs">
+            <div class="flex items-center gap-1.5 text-xs overflow-x-auto no-scrollbar py-1 shrink-0 max-w-full">
                 <span class="text-gray-500 dark:text-gray-400 mr-1 font-medium">Dates:</span>
                 <button type="button" @click="setDatePreset('all')" class="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium transition {{ (!request('from_date') && !request('to_date')) ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300' : '' }}">All</button>
                 <button type="button" @click="setDatePreset('today')" class="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium transition">Today</button>
@@ -42,7 +42,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-gray-700/60">
 
             {{-- Type Pills --}}
-            <div class="flex items-center flex-wrap gap-2">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 shrink-0 max-w-full">
                 <span class="text-xs text-gray-500 dark:text-gray-400 font-medium mr-1">Type:</span>
 
                 <a href="{{ route('transactions.index', request()->except(['type_id', 'debt_loans'])) }}"

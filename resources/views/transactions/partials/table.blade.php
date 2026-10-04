@@ -253,11 +253,10 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <button type="button" @click="openEditModal(@js($tx))" class="p-1 text-indigo-600 font-semibold hover:underline">
+                        <button type="button" @click="openEditModal(@js($tx))" class="px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/50 rounded-lg">
                             Edit
                         </button>
-                        <span class="text-gray-300">|</span>
-                        <button type="button" @click="confirmDelete('delete-form-{{ $tx->id }}', '{{ $typeName }} (৳{{ number_format($tx->amount, 2) }})')" class="p-1 text-red-600 font-semibold hover:underline">
+                        <button type="button" @click="confirmDelete('delete-form-{{ $tx->id }}', '{{ $typeName }} (৳{{ number_format($tx->amount, 2) }})')" class="px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/50 rounded-lg">
                             Delete
                         </button>
                     </div>
