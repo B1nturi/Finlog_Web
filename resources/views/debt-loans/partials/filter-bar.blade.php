@@ -2,11 +2,28 @@
 <div class="bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200/80 dark:border-gray-700/80 p-4 sm:p-5 shadow-sm space-y-4">
     <form method="GET" action="{{ route('debt-loans.index') }}" id="debt-loan-filter-form" class="space-y-4">
 
-        {{-- Row 1: Search, Presets, and Action Toggles --}}
+        {{-- Row 1: Person Selector, Search, Presets, and Action Toggles --}}
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+
+            {{-- Contact / Person Selector --}}
+            <div class="w-full sm:w-64 shrink-0">
+                <label for="filter_contact_id" class="sr-only">Person</label>
+                <select
+                    id="filter_contact_id"
+                    name="contact_id"
+                    onchange="this.form.submit()"
+                    class="w-full py-2.5 px-3 text-xs bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/70 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-gray-900 dark:text-gray-100 font-bold transition">
+                    <option value="">-- Switch Person --</option>
+                    @foreach($contacts as $cnt)
+                        <option value="{{ $cnt->id }}" {{ request('contact_id') == $cnt->id ? 'selected' : '' }}>
+                            {{ $cnt->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
             
             {{-- Search Input --}}
-            <div class="relative flex-1 min-w-[240px]">
+            <div class="relative flex-1 min-w-[200px]">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
@@ -16,7 +33,7 @@
                     type="text"
                     name="search"
                     value="{{ request('search') }}"
-                    placeholder="Search by contact, account, memo, or amount..."
+                    placeholder="Search account, notes, or amount..."
                     class="w-full pl-10 pr-4 py-2.5 text-xs bg-gray-50/50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 transition" />
             </div>
 
@@ -82,23 +99,7 @@
 
         {{-- Collapsible Advanced Filters Section --}}
         <div x-show="advancedFiltersOpen" x-transition x-cloak class="pt-3 border-t border-gray-100 dark:border-gray-700/80">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-
-                {{-- Contact Filter --}}
-                <div>
-                    <label class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Contact</label>
-                    <select
-                        name="contact_id"
-                        onchange="this.form.submit()"
-                        class="w-full text-xs py-2 px-3 bg-gray-50/50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-gray-100 focus:ring-amber-500 focus:border-amber-500">
-                        <option value="">All Contacts</option>
-                        @foreach($contacts as $cnt)
-                            <option value="{{ $cnt->id }}" {{ request('contact_id') == $cnt->id ? 'selected' : '' }}>
-                                {{ $cnt->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 
                 {{-- Account Filter --}}
                 <div>
@@ -164,18 +165,22 @@
                 </div>
 
                 {{-- Reset Button --}}
-                <div class="sm:col-span-2 flex items-end justify-end gap-2 pt-1">
-                    @if(request()->hasAny(['search', 'from_date', 'to_date', 'type_id', 'account_id', 'contact_id', 'sort', 'per_page']))
-                        <a href="{{ route('debt-loans.index') }}"
+                <div class="flex items-end justify-end gap-2 pt-1">
+                    @if(request()->hasAny(['search', 'from_date', 'to_date', 'type_id', 'account_id', 'sort', 'per_page']))
+                        <a href="{{ route('debt-loans.index', ['contact_id' => request('contact_id')]) }}"
                            class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 transition">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                            <span>Clear All Filters</span>
+                            <span>Reset Filters</span>
                         </a>
                     @endif
+                    <a href="{{ route('debt-loans.index') }}"
+                       class="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition">
+                        <span>Deselect Person</span>
+                    </a>
                     <button
                         type="submit"
                         class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold shadow-sm transition">
-                        Apply Filters
+                        Apply
                     </button>
                 </div>
 

@@ -28,122 +28,143 @@ class DebtLoanController extends Controller
     {
         $userId = Auth::id();
 
-        $query = Transaction::with(['account', 'contact', 'transactionType'])
-            ->where('user_id', $userId)
-            ->whereHas('transactionType', fn ($typeQuery) => $typeQuery->whereIn('name', self::DEBT_LOAN_TYPES));
+        $accounts = Account::where('user_id', $userId)->orderBy('name')->get();
+        $transactionTypes = TransactionType::whereIn('name', self::DEBT_LOAN_TYPES)->orderBy('id')->get();
 
-        // Filter by Transaction Type
-        if ($request->filled('type_id')) {
-            $query->where('transaction_type_id', $request->input('type_id'));
+        // Load contacts with their debt/loan transactions to compute owe status
+        $contacts = Contact::where('user_id', $userId)
+            ->with(['transactions' => function ($q) {
+                $q->whereHas('transactionType', fn ($tq) => $tq->whereIn('name', self::DEBT_LOAN_TYPES));
+            }, 'transactions.transactionType'])
+            ->orderBy('name')
+            ->get();
+
+        foreach ($contacts as $cnt) {
+            $tLent = 0;
+            $tCollected = 0;
+            $tBorrowed = 0;
+            $tRepaid = 0;
+
+            foreach ($cnt->transactions as $tx) {
+                $tName = $tx->transactionType?->name;
+                $amt = (float) $tx->amount;
+                if ($tName === 'Lend') $tLent += $amt;
+                elseif ($tName === 'Collect') $tCollected += $amt;
+                elseif ($tName === 'Borrow') $tBorrowed += $amt;
+                elseif ($tName === 'Repay') $tRepaid += $amt;
+            }
+
+            $outLent = max(0, $tLent - $tCollected);
+            $outBorrowed = max(0, $tBorrowed - $tRepaid);
+            $net = $outLent - $outBorrowed;
+
+            $cnt->debt_loan_summary = [
+                'total_lent' => $tLent,
+                'total_collected' => $tCollected,
+                'outstanding_lent' => $outLent,
+                'total_borrowed' => $tBorrowed,
+                'total_repaid' => $tRepaid,
+                'outstanding_borrowed' => $outBorrowed,
+                'net' => $net,
+                'status' => $net > 0 ? 'they_owe' : ($net < 0 ? 'you_owe' : 'settled'),
+                'tx_count' => $cnt->transactions->count(),
+            ];
         }
 
-        // Filter by Contact
-        if ($request->filled('contact_id')) {
-            $query->where('contact_id', $request->input('contact_id'));
-        }
+        $contactId = $request->input('contact_id');
+        $selectedContact = $contactId ? $contacts->firstWhere('id', $contactId) : null;
+        $personBalance = $selectedContact ? $selectedContact->debt_loan_summary : null;
 
-        // Filter by Account
-        if ($request->filled('account_id')) {
-            $query->where('account_id', $request->input('account_id'));
-        }
-
-        // Search Filter (contact name, account name, notes, or exact amount)
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-
-            $query->where(function ($q) use ($search) {
-                $q->where('notes', 'like', "%{$search}%")
-                    ->orWhereHas('contact', function ($cq) use ($search) {
-                        $cq->where('name', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('account', function ($aq) use ($search) {
-                        $aq->where('name', 'like', "%{$search}%");
-                    });
-
-                if (is_numeric($search)) {
-                    $q->orWhere('amount', $search);
-                }
-            });
-        }
-
-        // Date Filters
-        if ($request->filled('from_date')) {
-            $query->whereDate('transaction_date', '>=', $request->input('from_date'));
-        }
-
-        if ($request->filled('to_date')) {
-            $query->whereDate('transaction_date', '<=', $request->input('to_date'));
-        }
-
-        // Compute summary metrics for filtered dataset
-        $types = TransactionType::whereIn('name', self::DEBT_LOAN_TYPES)->get()->keyBy('name');
-        $borrowTypeId = $types->get('Borrow')?->id;
-        $lendTypeId = $types->get('Lend')?->id;
-        $repayTypeId = $types->get('Repay')?->id;
-        $collectTypeId = $types->get('Collect')?->id;
-
-        $totalBorrowed = (float) (clone $query)->where('transaction_type_id', $borrowTypeId)->sum('amount');
-        $totalLent = (float) (clone $query)->where('transaction_type_id', $lendTypeId)->sum('amount');
-        $totalRepaid = (float) (clone $query)->where('transaction_type_id', $repayTypeId)->sum('amount');
-        $totalCollected = (float) (clone $query)->where('transaction_type_id', $collectTypeId)->sum('amount');
-
-        // Net position: Outstanding Lent (Lent - Collected) vs Outstanding Borrowed (Borrow - Repaid)
-        $outstandingLent = max(0, $totalLent - $totalCollected);
-        $outstandingBorrowed = max(0, $totalBorrowed - $totalRepaid);
-        $totalCount = (clone $query)->count();
-
+        $transactions = null;
         $summary = [
-            'borrowed' => $totalBorrowed,
-            'lent' => $totalLent,
-            'repaid' => $totalRepaid,
-            'collected' => $totalCollected,
-            'outstanding_lent' => $outstandingLent,
-            'outstanding_borrowed' => $outstandingBorrowed,
-            'net_receivable' => $outstandingLent - $outstandingBorrowed,
-            'count' => $totalCount,
+            'count' => 0,
         ];
 
-        // Sorting
-        $sort = $request->input('sort', 'date_desc');
-        switch ($sort) {
-            case 'date_asc':
-                $query->orderBy('transaction_date', 'asc')->orderBy('created_at', 'asc');
-                break;
-            case 'amount_desc':
-                $query->orderBy('amount', 'desc')->orderBy('transaction_date', 'desc');
-                break;
-            case 'amount_asc':
-                $query->orderBy('amount', 'asc')->orderBy('transaction_date', 'desc');
-                break;
-            case 'date_desc':
-            default:
-                $query->orderBy('transaction_date', 'desc')->orderBy('created_at', 'desc');
-                break;
+        // The data will not load in debt/loans until a person is chosen
+        if ($selectedContact) {
+            // Build query for transactions with this person
+            $query = Transaction::with(['account', 'contact', 'transactionType'])
+                ->where('user_id', $userId)
+                ->where('contact_id', $selectedContact->id)
+                ->whereHas('transactionType', fn ($typeQuery) => $typeQuery->whereIn('name', self::DEBT_LOAN_TYPES));
+
+            // Filter by Transaction Type
+            if ($request->filled('type_id')) {
+                $query->where('transaction_type_id', $request->input('type_id'));
+            }
+
+            // Filter by Account
+            if ($request->filled('account_id')) {
+                $query->where('account_id', $request->input('account_id'));
+            }
+
+            // Search Filter
+            if ($request->filled('search')) {
+                $search = $request->input('search');
+
+                $query->where(function ($q) use ($search) {
+                    $q->where('notes', 'like', "%{$search}%")
+                        ->orWhereHas('contact', function ($cq) use ($search) {
+                            $cq->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('account', function ($aq) use ($search) {
+                            $aq->where('name', 'like', "%{$search}%");
+                        });
+
+                    if (is_numeric($search)) {
+                        $q->orWhere('amount', $search);
+                    }
+                });
+            }
+
+            // Date Filters
+            if ($request->filled('from_date')) {
+                $query->whereDate('transaction_date', '>=', $request->input('from_date'));
+            }
+
+            if ($request->filled('to_date')) {
+                $query->whereDate('transaction_date', '<=', $request->input('to_date'));
+            }
+
+            $summary['count'] = (clone $query)->count();
+
+            // Sorting
+            $sort = $request->input('sort', 'date_desc');
+            switch ($sort) {
+                case 'date_asc':
+                    $query->orderBy('transaction_date', 'asc')->orderBy('created_at', 'asc');
+                    break;
+                case 'amount_desc':
+                    $query->orderBy('amount', 'desc')->orderBy('transaction_date', 'desc');
+                    break;
+                case 'amount_asc':
+                    $query->orderBy('amount', 'asc')->orderBy('transaction_date', 'desc');
+                    break;
+                case 'date_desc':
+                default:
+                    $query->orderBy('transaction_date', 'desc')->orderBy('created_at', 'desc');
+                    break;
+            }
+
+            $perPage = in_array((int) $request->input('per_page'), [10, 25, 50, 100], true)
+                ? (int) $request->input('per_page')
+                : 10;
+
+            $transactions = $query->paginate($perPage)->withQueryString();
         }
-
-        $perPage = in_array((int) $request->input('per_page'), [10, 25, 50, 100], true)
-            ? (int) $request->input('per_page')
-            : 10;
-
-        $transactions = $query->paginate($perPage)->withQueryString();
-
-        $accounts = Account::where('user_id', $userId)->orderBy('name')->get();
-        $contacts = Contact::where('user_id', $userId)->orderBy('name')->get();
-        $transactionTypes = TransactionType::whereIn('name', self::DEBT_LOAN_TYPES)->orderBy('id')->get();
 
         return view('debt-loans.index', compact(
             'transactions',
             'accounts',
             'contacts',
             'transactionTypes',
+            'selectedContact',
+            'personBalance',
             'summary'
         ));
     }
 
-    /**
-     * Show create modal trigger redirect.
-     */
-    public function create(Request $request)
+        public function create(Request $request)
     {
         return redirect()->route('debt-loans.index', array_merge($request->query(), ['open_create' => 1]));
     }
@@ -224,7 +245,10 @@ class DebtLoanController extends Controller
         $count = count($validated['transactions']);
         $message = $count === 1 ? 'Debt/Loan record created successfully!' : "{$count} Debt/Loan records created successfully!";
 
-        return redirect()->route('debt-loans.index')->with('status', $message);
+        $firstContactId = $transactions[0]['contact_id'] ?? null;
+        $params = $firstContactId ? ['contact_id' => $firstContactId] : [];
+
+        return redirect()->route('debt-loans.index', $params)->with('status', $message);
     }
 
     /**
@@ -281,7 +305,7 @@ class DebtLoanController extends Controller
 
         $transaction->update($validated);
 
-        return redirect()->route('debt-loans.index')->with('status', 'Debt/Loan record updated successfully!');
+        return redirect()->route('debt-loans.index', ['contact_id' => $validated['contact_id']])->with('status', 'Debt/Loan record updated successfully!');
     }
 
     /**
@@ -293,9 +317,11 @@ class DebtLoanController extends Controller
             abort(403);
         }
 
+        $contactId = $transaction->contact_id;
         $transaction->delete();
+        $params = $contactId ? ['contact_id' => $contactId] : [];
 
-        return redirect()->route('debt-loans.index')->with('status', 'Debt/Loan record deleted successfully!');
+        return redirect()->route('debt-loans.index', $params)->with('status', 'Debt/Loan record deleted successfully!');
     }
 
     /**

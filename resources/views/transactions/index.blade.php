@@ -291,32 +291,6 @@
 
         <div class="space-y-6">
 
-            {{-- Summary KPI Cards --}}
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Total Inflow (Income)</span>
-                    <p class="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">৳{{ number_format($summary['inflow'], 2) }}</p>
-                    <p class="text-xs text-gray-400 font-medium mt-0.5">Earnings & receipts</p>
-                </div>
-                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Total Outflow (Expenses)</span>
-                    <p class="text-lg sm:text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">৳{{ number_format($summary['outflow'], 2) }}</p>
-                    <p class="text-xs text-gray-400 font-medium mt-0.5">Purchases & spending</p>
-                </div>
-                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Total Transfers</span>
-                    <p class="text-lg sm:text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">৳{{ number_format($summary['transfer'], 2) }}</p>
-                    <p class="text-xs text-gray-400 font-medium mt-0.5">Account moves</p>
-                </div>
-                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <span class="text-xs font-semibold uppercase tracking-wider {{ $summary['net'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">Net Cashflow</span>
-                    <p class="text-lg sm:text-2xl font-black {{ $summary['net'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} mt-1">
-                        {{ $summary['net'] >= 0 ? '+' : '' }}৳{{ number_format($summary['net'], 2) }}
-                    </p>
-                    <p class="text-xs text-gray-400 font-medium mt-0.5">Filtered dataset</p>
-                </div>
-            </div>
-
             {{-- Alert / Status Notifications --}}
             @if (session('status'))
                 <div
