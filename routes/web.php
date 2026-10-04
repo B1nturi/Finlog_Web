@@ -4,6 +4,7 @@ use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\ContactController;
 use App\Http\Controllers\Web\TransactionController;
+use App\Http\Controllers\Web\DebtLoanController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\DashboardController;
 use Illuminate\Support\Facades\Route;
@@ -17,17 +18,33 @@ Route::get('/dashboard', DashboardController::class)
     ->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::resource('accounts', AccountController::class)->except(['create', 'edit']);
-    Route::resource('categories', CategoryController::class)->except(['create', 'edit']);
-    Route::resource('contacts', ContactController::class)->except(['create', 'edit']);
+    Route::resource('accounts', AccountController::class)->except(['create', 'edit', 'show'])->whereNumber('account');
+    Route::resource('categories', CategoryController::class)->except(['create', 'edit', 'show'])->whereNumber('category');
+    Route::resource('contacts', ContactController::class)->except(['create', 'edit', 'show'])->whereNumber('contact');
+
+    // Legacy / Menu alias for Debt & Loans (MUST be defined before /transactions/{transaction})
+    Route::get('/transactions/debt-loans', [DebtLoanController::class, 'index'])->name('transactions.debt-loans');
+
+    // Standard Transactions (Income, Expense, Transfer ONLY)
     Route::get('/transactions/create', [TransactionController::class, 'create'])->name('transactions.create');
-    Route::get('/transactions/debt-loans', [TransactionController::class, 'debtLoans'])->name('transactions.debt-loans');
     Route::get('/transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
     Route::get('/transactions/template', [TransactionController::class, 'template'])->name('transactions.template');
     Route::post('/transactions/import/preview', [TransactionController::class, 'previewImport'])->name('transactions.import.preview');
     Route::post('/transactions/import', [TransactionController::class, 'import'])->name('transactions.import');
-    Route::get('/transactions/{transaction}/attachment', [TransactionController::class, 'attachment'])->name('transactions.attachment');
-    Route::resource('transactions', TransactionController::class)->except(['create', 'edit']);
+    Route::get('/transactions/{transaction}/attachment', [TransactionController::class, 'attachment'])->whereNumber('transaction')->name('transactions.attachment');
+    Route::resource('transactions', TransactionController::class)->except(['create', 'edit', 'show'])->whereNumber('transaction');
+
+    // Debt & Loans (Borrow, Lend, Repay, Collect ONLY)
+    Route::get('/debt-loans', [DebtLoanController::class, 'index'])->name('debt-loans.index');
+    Route::get('/debt-loans/create', [DebtLoanController::class, 'create'])->name('debt-loans.create');
+    Route::post('/debt-loans', [DebtLoanController::class, 'store'])->name('debt-loans.store');
+    Route::put('/debt-loans/{transaction}', [DebtLoanController::class, 'update'])->whereNumber('transaction')->name('debt-loans.update');
+    Route::delete('/debt-loans/{transaction}', [DebtLoanController::class, 'destroy'])->whereNumber('transaction')->name('debt-loans.destroy');
+    Route::get('/debt-loans/export', [DebtLoanController::class, 'export'])->name('debt-loans.export');
+    Route::get('/debt-loans/template', [DebtLoanController::class, 'template'])->name('debt-loans.template');
+    Route::post('/debt-loans/import/preview', [DebtLoanController::class, 'previewImport'])->name('debt-loans.import.preview');
+    Route::post('/debt-loans/import', [DebtLoanController::class, 'import'])->name('debt-loans.import');
+    Route::get('/debt-loans/{transaction}/attachment', [DebtLoanController::class, 'attachment'])->whereNumber('transaction')->name('debt-loans.attachment');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

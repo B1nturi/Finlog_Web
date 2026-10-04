@@ -8,7 +8,7 @@
                     {{ __('Add Transaction') }}
                 </h2>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    Record a single entry or bulk batch multiple receipts.
+                    Record Income, Expense, or Transfer entries.
                 </p>
             </div>
 
@@ -37,16 +37,16 @@
             <form method="POST" action="{{ route('transactions.store') }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
-                {{-- Type Selector Pills --}}
+                {{-- Type Selector Pills (Income, Expense, Transfer) --}}
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2">Transaction Type</label>
-                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2">
+                    <div class="grid grid-cols-3 gap-2">
                         @foreach($transactionTypes as $type)
                             <button
                                 type="button"
-                                @click="singleTx.transaction_type_id = '{{ $type->id }}'; syncFields(singleTx, 'transaction_type_id', 'to_account_id', 'category_id', 'contact_id')"
+                                @click="singleTx.transaction_type_id = '{{ $type->id }}'; syncFields(singleTx, 'transaction_type_id', 'to_account_id', 'category_id')"
                                 :class="singleTx.transaction_type_id == '{{ $type->id }}' ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-500' : 'bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100'"
-                                class="py-2 px-2 rounded-xl text-xs font-semibold text-center transition">
+                                class="py-2.5 px-3 rounded-xl text-xs font-semibold text-center transition">
                                 {{ $type->name }}
                             </button>
                         @endforeach
@@ -86,7 +86,7 @@
                     </div>
                 </div>
 
-                {{-- Secondary Row: Accounts, Categories, Contacts --}}
+                {{-- Secondary Row: Accounts & Categories --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {{-- From Account --}}
                     <div>
@@ -174,23 +174,8 @@
                         </select>
                     </div>
 
-                    {{-- Contact (Borrow, Lend, Repay, Collect) --}}
-                    <div x-show="showContact(singleTx.transaction_type_id)" x-cloak>
-                        <label for="single_contact" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Contact</label>
-                        <select
-                            id="single_contact"
-                            name="contact_id"
-                            x-model="singleTx.contact_id"
-                            class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2.5 px-3 text-gray-900 dark:text-gray-100 focus:ring-indigo-500 focus:border-indigo-500">
-                            <option value="">Select Contact...</option>
-                            @foreach($contacts as $contact)
-                                <option value="{{ $contact->id }}">{{ $contact->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     {{-- Notes --}}
-                    <div>
+                    <div :class="showToAccount(singleTx.transaction_type_id) ? 'sm:col-span-2' : ''">
                         <label for="single_notes" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                             Notes / Description (Optional)
                         </label>
@@ -199,12 +184,12 @@
                             name="notes"
                             type="text"
                             x-model="singleTx.notes"
-                            placeholder="e.g., Grocery shopping at Agora, Client retainer fee"
+                            placeholder="e.g., Grocery shopping, Client retainer fee"
                             class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100 focus:ring-indigo-500 focus:border-indigo-500" />
                     </div>
 
                     {{-- Attachment / Receipt --}}
-                    <div>
+                    <div :class="showToAccount(singleTx.transaction_type_id) ? 'sm:col-span-2' : ''">
                         <label for="single_attachment" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                             Receipt / File Attachment (Optional)
                         </label>
@@ -274,7 +259,7 @@
                                 {{-- Type --}}
                                 <div>
                                     <label class="block text-[11px] font-bold text-gray-500 uppercase">Type</label>
-                                    <select :name="'transactions[' + index + '][transaction_type_id]'" x-model="row.type" @change="syncFields(row, 'type', 'to_account', 'category', 'contact')" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" required>
+                                    <select :name="'transactions[' + index + '][transaction_type_id]'" x-model="row.type" @change="syncFields(row, 'type', 'to_account', 'category')" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" required>
                                         @foreach($transactionTypes as $t)
                                             <option value="{{ $t->id }}">{{ $t->name }}</option>
                                         @endforeach
@@ -291,13 +276,13 @@
                                     </select>
                                 </div>
 
-                                {{-- Dynamic: Category / Contact / ToAccount --}}
+                                {{-- Dynamic: Category / ToAccount --}}
                                 <div>
-                                    <label class="block text-[11px] font-bold text-gray-500 uppercase">Detail</label>
+                                    <label class="block text-[11px] font-bold text-gray-500 uppercase">Category / Destination</label>
 
                                     {{-- Category Dropdown (Expense) --}}
                                     <template x-if="categoryType(row.type) === 'Expense'">
-                                        <select :name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100">
+                                        <select :name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" required>
                                             <option value="">Select Category...</option>
                                             @foreach($categories->where('type', 'Expense') as $cat)
                                                 @if($cat->children->where('type', 'Expense')->isNotEmpty())
@@ -315,7 +300,7 @@
 
                                     {{-- Category Dropdown (Income) --}}
                                     <template x-if="categoryType(row.type) === 'Income'">
-                                        <select :name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100">
+                                        <select :name="'transactions[' + index + '][category_id]'" x-model="row.category" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" required>
                                             <option value="">Select Category...</option>
                                             @foreach($categories->where('type', 'Income') as $cat)
                                                 @if($cat->children->where('type', 'Income')->isNotEmpty())
@@ -331,22 +316,12 @@
                                         </select>
                                     </template>
 
-                                    {{-- To Account Dropdown --}}
+                                    {{-- To Account Dropdown (Transfer) --}}
                                     <template x-if="showToAccount(row.type)">
                                         <select :name="'transactions[' + index + '][to_account_id]'" x-model="row.to_account" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100" required>
                                             <option value="">To Account...</option>
                                             @foreach($accounts as $acc)
                                                 <option value="{{ $acc->id }}" x-show="row.account != '{{ $acc->id }}'">{{ $acc->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    </template>
-
-                                    {{-- Contact Dropdown --}}
-                                    <template x-if="showContact(row.type)">
-                                        <select :name="'transactions[' + index + '][contact_id]'" x-model="row.contact" class="mt-1 w-full text-xs py-1.5 px-2 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100">
-                                            <option value="">Contact...</option>
-                                            @foreach($contacts as $cnt)
-                                                <option value="{{ $cnt->id }}">{{ $cnt->name }}</option>
                                             @endforeach
                                         </select>
                                     </template>

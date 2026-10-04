@@ -7,7 +7,6 @@
                 $categoryTypeMap[$child->id] = $child->type;
             }
         }
-        $isDebtLoans = request()->boolean('debt_loans');
         $selectedType = request('type_id') ? $transactionTypes->firstWhere('id', request('type_id')) : null;
     @endphp
 
@@ -16,15 +15,14 @@
         transactionTypes: @js($transactionTypes->mapWithKeys(fn ($type) => [$type->id => ['name' => $type->name, 'operation' => $type->operation]])),
         categoryTypeMap: @js($categoryTypeMap),
         createTab: 'single',
-        advancedFiltersOpen: {{ (request('account_id') || request('category_id') || request('contact_id') || request('sort') || request('per_page')) ? 'true' : 'false' }},
+        advancedFiltersOpen: {{ (request('account_id') || request('category_id') || request('sort') || request('per_page')) ? 'true' : 'false' }},
 
-        // Single Entry Form State
+        // Single Entry Form State (Income, Expense, Transfer ONLY)
         singleTx: {
             transaction_type_id: '{{ $transactionTypes->firstWhere('name', 'Expense')?->id ?? $transactionTypes->first()?->id }}',
             account_id: '{{ $accounts->first()?->id ?? '' }}',
             to_account_id: '',
             category_id: '',
-            contact_id: '',
             amount: '',
             transaction_date: '{{ date('Y-m-d') }}',
             notes: ''
@@ -32,7 +30,7 @@
 
         // Bulk Entry State
         bulkRows: [
-            { id: Date.now() + Math.random(), type: '{{ $transactionTypes->firstWhere('name', 'Expense')?->id ?? '' }}', account: '{{ $accounts->first()?->id ?? '' }}', to_account: '', category: '', contact: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' }
+            { id: Date.now() + Math.random(), type: '{{ $transactionTypes->firstWhere('name', 'Expense')?->id ?? '' }}', account: '{{ $accounts->first()?->id ?? '' }}', to_account: '', category: '', amount: '', date: '{{ date('Y-m-d') }}', notes: '' }
         ],
         addBulkRow() {
             const lastRow = this.bulkRows[this.bulkRows.length - 1];
@@ -42,7 +40,6 @@
                 account: lastRow ? lastRow.account : '{{ $accounts->first()?->id ?? '' }}',
                 to_account: '',
                 category: '',
-                contact: '',
                 amount: '',
                 date: lastRow ? lastRow.date : '{{ date('Y-m-d') }}',
                 notes: ''
@@ -64,7 +61,6 @@
             account_id: '',
             to_account_id: '',
             category_id: '',
-            contact_id: '',
             amount: '',
             transaction_date: '',
             notes: '',
@@ -86,19 +82,15 @@
         showCategory(typeId) {
             return ['Income', 'Expense'].includes(this.typeName(typeId));
         },
-        showContact(typeId) {
-            return ['Borrow', 'Lend', 'Repay', 'Collect'].includes(this.typeName(typeId));
-        },
         showToAccount(typeId) {
             return this.typeName(typeId) === 'Transfer';
         },
 
         // Sync helper for dynamic fields
-        syncFields(obj, typeField, toAccField, catField, conField) {
+        syncFields(obj, typeField, toAccField, catField) {
             const tId = obj[typeField];
             const expectedCatType = this.categoryType(tId);
             if (!this.showToAccount(tId)) obj[toAccField] = '';
-            if (!this.showContact(tId)) obj[conField] = '';
             if (!this.showCategory(tId)) {
                 obj[catField] = '';
             } else if (obj[catField]) {
@@ -115,14 +107,13 @@
             this.editingTransaction.account_id = String(transaction.account_id);
             this.editingTransaction.to_account_id = transaction.to_account_id ? String(transaction.to_account_id) : '';
             this.editingTransaction.category_id = transaction.category_id ? String(transaction.category_id) : '';
-            this.editingTransaction.contact_id = transaction.contact_id ? String(transaction.contact_id) : '';
             this.editingTransaction.amount = transaction.amount;
             this.editingTransaction.transaction_date = transaction.transaction_date ? transaction.transaction_date.split('T')[0] : '';
             this.editingTransaction.notes = transaction.notes || '';
             this.editingTransaction.attachment = transaction.attachment || null;
             this.editingTransaction.attachment_url = transaction.attachment_url || (transaction.attachment ? '{{ url('/transactions') }}/' + transaction.id + '/attachment' : null);
             this.editingTransaction.remove_attachment = false;
-            this.syncFields(this.editingTransaction, 'transaction_type_id', 'to_account_id', 'category_id', 'contact_id');
+            this.syncFields(this.editingTransaction, 'transaction_type_id', 'to_account_id', 'category_id');
             $dispatch('open-modal', 'edit-transaction-modal');
         },
 
@@ -234,20 +225,22 @@
             // Auto open create modal if requested via query string
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('open_create') === '1') {
-                $dispatch('open-modal', 'create-transaction-modal');
+                this.$nextTick(() => {
+                    window.dispatchEvent(new CustomEvent('open-modal', { detail: 'create-transaction-modal' }));
+                });
             }
         }
     }">
 
         {{-- Page Header --}}
         <x-slot name="header">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div x-data class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h2 class="font-bold text-3xl text-gray-900 dark:text-gray-100 tracking-tight">
-                        {{ $isDebtLoans ? __('Debt / Loans') : __('Transactions') }}
-                    </h2>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        {{ $isDebtLoans ? 'Track Borrow, Lend, Repay, and Collect activity.' : 'Track, filter, and record income, expenses, and account transfers.' }}
+                    <h1 class="font-extrabold text-2xl sm:text-3xl text-gray-900 dark:text-white tracking-tight">
+                        {{ __('Transactions') }}
+                    </h1>
+                    <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                        Track, filter, and record income, expenses, and account transfers.
                     </p>
                 </div>
 
@@ -255,51 +248,74 @@
                     {{-- Quick Reference Guide Button --}}
                     <button
                         type="button"
-                        x-data=""
                         x-on:click="$dispatch('open-modal', 'quick-reference-guide-modal')"
-                        class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl font-medium text-xs text-gray-700 dark:text-gray-200 uppercase tracking-wider shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition ease-in-out duration-150">
-                        <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold text-xs text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253"></path>
                         </svg>
-                        <span>Quick Reference Guide</span>
+                        <span>Guide</span>
                     </button>
 
                     <button
                         type="button"
-                        x-data=""
                         x-on:click="$dispatch('open-modal', 'import-transactions-modal')"
-                        class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl font-medium text-xs text-gray-700 dark:text-gray-200 uppercase tracking-wider shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition ease-in-out duration-150">
-                        <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold text-xs text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
                         </svg>
-                        <span>Import Excel</span>
+                        <span>Import</span>
                     </button>
 
                     <a
                         href="{{ route('transactions.export', request()->query()) }}"
-                        class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl font-medium text-xs text-gray-700 dark:text-gray-200 uppercase tracking-wider shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition ease-in-out duration-150">
-                        <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold text-xs text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4 4m0 0l-4-4m4 4V4"></path>
                         </svg>
-                        <span>Export Excel</span>
+                        <span>Export</span>
                     </a>
 
                     {{-- Add Transaction Button --}}
                     <button
                         type="button"
-                        x-data=""
                         x-on:click.prevent="$dispatch('open-modal', 'create-transaction-modal')"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 border border-transparent rounded-xl font-semibold text-xs text-white uppercase tracking-wider shadow-sm hover:shadow transition ease-in-out duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl font-semibold text-xs uppercase tracking-wider shadow-md shadow-indigo-600/20 hover:shadow-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
                         </svg>
-                        <span>Add Transaction</span>
+                        <span>Record Transaction</span>
                     </button>
                 </div>
             </div>
         </x-slot>
 
         <div class="space-y-6">
+
+            {{-- Summary KPI Cards --}}
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Total Inflow (Income)</span>
+                    <p class="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">৳{{ number_format($summary['inflow'], 2) }}</p>
+                    <p class="text-xs text-gray-400 font-medium mt-0.5">Earnings & receipts</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Total Outflow (Expenses)</span>
+                    <p class="text-lg sm:text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">৳{{ number_format($summary['outflow'], 2) }}</p>
+                    <p class="text-xs text-gray-400 font-medium mt-0.5">Purchases & spending</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Total Transfers</span>
+                    <p class="text-lg sm:text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">৳{{ number_format($summary['transfer'], 2) }}</p>
+                    <p class="text-xs text-gray-400 font-medium mt-0.5">Account moves</p>
+                </div>
+                <div class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider {{ $summary['net'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">Net Cashflow</span>
+                    <p class="text-lg sm:text-2xl font-black {{ $summary['net'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} mt-1">
+                        {{ $summary['net'] >= 0 ? '+' : '' }}৳{{ number_format($summary['net'], 2) }}
+                    </p>
+                    <p class="text-xs text-gray-400 font-medium mt-0.5">Filtered dataset</p>
+                </div>
+            </div>
 
             {{-- Alert / Status Notifications --}}
             @if (session('status'))
@@ -317,9 +333,9 @@
 
             {{-- Validation Errors --}}
             @if ($errors->any())
-                <div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 px-4 py-3.5 rounded-xl shadow-sm">
+                <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 px-4 py-3.5 rounded-xl shadow-sm">
                     <div class="flex items-center gap-2 font-semibold text-sm mb-1">
-                        <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                        <svg class="w-4 h-4 text-rose-500" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
                         </svg>
                         <span>Please correct the errors below:</span>
@@ -344,7 +360,7 @@
         @include('transactions.partials.modal-create')
         @include('transactions.partials.modal-edit')
         @include('transactions.partials.modal-import')
-        @stack('quick-reference-guide')
+        @include('transactions.partials.modal-quick-reference')
 
     </div>
 </x-app-layout>

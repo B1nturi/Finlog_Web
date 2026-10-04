@@ -85,12 +85,9 @@
                                     <div class="inline-flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
                                         <span>{{ $tx->category->name }}</span>
                                     </div>
-                                @elseif($tx->contact)
-                                    <div class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
-                                        <svg class="w-3 h-3 text-gray-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path>
-                                        </svg>
-                                        <span>{{ $tx->contact->name }}</span>
+                                @elseif($tx->transactionType?->name === 'Transfer')
+                                    <div class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300">
+                                        <span>Transfer</span>
                                     </div>
                                 @else
                                     <span class="text-gray-400 italic text-xs">Uncategorized</span>
@@ -221,7 +218,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h4 class="font-bold text-gray-900 dark:text-gray-100 text-sm">
-                            {{ $tx->category->name ?? ($tx->contact->name ?? 'Transfer') }}
+                            {{ $tx->category->name ?? ($tx->transactionType?->name === 'Transfer' ? 'Transfer' : 'Uncategorized') }}
                         </h4>
                         @if($tx->notes)
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{{ $tx->notes }}</p>

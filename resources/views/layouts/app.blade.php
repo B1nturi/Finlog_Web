@@ -17,7 +17,7 @@
             @include('layouts.navigation')
 
             @isset($header)
-                <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200/70 dark:border-gray-800 transition-colors">
+                <header x-data class="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200/70 dark:border-gray-800 transition-colors">
                     <div class="max-w-[1600px] w-full mx-auto py-4 sm:py-5 px-4 sm:px-6 lg:px-8 2xl:px-12">
                         {{ $header }}
                     </div>

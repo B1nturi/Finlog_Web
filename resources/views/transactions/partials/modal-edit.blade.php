@@ -30,7 +30,7 @@
                 {{-- Type --}}
                 <div>
                     <label for="edit_type" class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Type</label>
-                    <select id="edit_type" name="transaction_type_id" x-model="editingTransaction.transaction_type_id" @change="syncFields(editingTransaction, 'transaction_type_id', 'to_account_id', 'category_id', 'contact_id')" class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100" required>
+                    <select id="edit_type" name="transaction_type_id" x-model="editingTransaction.transaction_type_id" @change="syncFields(editingTransaction, 'transaction_type_id', 'to_account_id', 'category_id')" class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100" required>
                         @foreach($transactionTypes as $type)
                             <option value="{{ $type->id }}">{{ $type->name }}</option>
                         @endforeach
@@ -102,17 +102,6 @@
                             @else
                                 <option value="{{ $parentCategory->id }}">{{ $parentCategory->name }}</option>
                             @endif
-                        @endforeach
-                    </select>
-                </div>
-
-                {{-- Contact (for Borrow, Lend, Repay, Collect) --}}
-                <div x-show="showContact(editingTransaction.transaction_type_id)" x-cloak>
-                    <label for="edit_contact" class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Contact</label>
-                    <select id="edit_contact" name="contact_id" x-model="editingTransaction.contact_id" :disabled="!showContact(editingTransaction.transaction_type_id)" class="w-full text-sm bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 rounded-xl py-2 px-3 text-gray-900 dark:text-gray-100">
-                        <option value="">Select Contact...</option>
-                        @foreach($contacts as $contact)
-                            <option value="{{ $contact->id }}">{{ $contact->name }}</option>
                         @endforeach
                     </select>
                 </div>
