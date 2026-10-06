@@ -37,9 +37,16 @@ class MenuSeeder extends Seeder
 
         Menu::create([
             'name' => 'Debt/Loans',
-            'route' => 'transactions.debt-loans',
+            'route' => 'debt-loans.index',
             'parent_id' => $financeHeader->id,
             'order' => 2,
+        ]);
+
+        Menu::create([
+            'name' => 'Import/Export',
+            'route' => 'import-export.index',
+            'parent_id' => $financeHeader->id,
+            'order' => 3,
         ]);
         
         // 3. Menu Header (Dropdown): Setup

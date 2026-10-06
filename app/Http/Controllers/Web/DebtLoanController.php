@@ -386,7 +386,7 @@ class DebtLoanController extends Controller
         [$transactions, $errors] = $this->validateImportFile($request, $excel, $userId);
 
         if ($errors) {
-            return back()->withErrors($errors)->with('import_modal', true);
+            return back()->withErrors($errors)->with('import_modal', true)->with('import_source', 'debt-loans');
         }
 
         DB::transaction(function () use ($transactions, $userId) {
@@ -394,6 +394,10 @@ class DebtLoanController extends Controller
                 Transaction::create(array_merge($transaction, ['user_id' => $userId]));
             }
         });
+
+        if ($request->input('redirect_to') === 'import-export' || str_contains(url()->previous(), 'import-export')) {
+            return redirect()->route('import-export.index', ['tab' => 'debt-loans'])->with('status', count($transactions) . ' Debt/Loan records imported successfully!');
+        }
 
         return redirect()->route('debt-loans.index')->with('status', count($transactions) . ' Debt/Loan records imported successfully!');
     }

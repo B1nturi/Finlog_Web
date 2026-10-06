@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\ContactController;
 use App\Http\Controllers\Web\TransactionController;
 use App\Http\Controllers\Web\DebtLoanController;
+use App\Http\Controllers\Web\ImportExportController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\DashboardController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +46,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/debt-loans/import/preview', [DebtLoanController::class, 'previewImport'])->name('debt-loans.import.preview');
     Route::post('/debt-loans/import', [DebtLoanController::class, 'import'])->name('debt-loans.import');
     Route::get('/debt-loans/{transaction}/attachment', [DebtLoanController::class, 'attachment'])->whereNumber('transaction')->name('debt-loans.attachment');
+
+    // Unified Import & Export Hub
+    Route::get('/import-export', [ImportExportController::class, 'index'])->name('import-export.index');
+    Route::get('/import-export/export', [ImportExportController::class, 'export'])->name('import-export.export');
+    Route::get('/import-export/template', [ImportExportController::class, 'template'])->name('import-export.template');
+    Route::post('/import-export/import/preview', [ImportExportController::class, 'previewImport'])->name('import-export.import.preview');
+    Route::post('/import-export/import', [ImportExportController::class, 'import'])->name('import-export.import');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

@@ -394,7 +394,7 @@ class TransactionController extends Controller
         [$transactions, $errors] = $this->validateImportFile($request, $excel, $userId);
 
         if ($errors) {
-            return back()->withErrors($errors)->with('import_modal', true);
+            return back()->withErrors($errors)->with('import_modal', true)->with('import_source', 'transactions');
         }
 
         DB::transaction(function () use ($transactions, $userId) {
@@ -402,6 +402,10 @@ class TransactionController extends Controller
                 Transaction::create(array_merge($transaction, ['user_id' => $userId]));
             }
         });
+
+        if ($request->input('redirect_to') === 'import-export' || str_contains(url()->previous(), 'import-export')) {
+            return redirect()->route('import-export.index', ['tab' => 'transactions'])->with('status', count($transactions) . ' transactions imported successfully!');
+        }
 
         return redirect()->route('transactions.index')->with('status', count($transactions) . ' transactions imported successfully!');
     }
