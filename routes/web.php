@@ -8,6 +8,9 @@ use App\Http\Controllers\Web\DebtLoanController;
 use App\Http\Controllers\Web\ImportExportController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\SubscriptionController;
+use App\Http\Controllers\Web\Admin\SubscriptionManagementController;
+use App\Http\Controllers\Web\Admin\PlanController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -53,6 +56,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/import-export/template', [ImportExportController::class, 'template'])->name('import-export.template');
     Route::post('/import-export/import/preview', [ImportExportController::class, 'previewImport'])->name('import-export.import.preview');
     Route::post('/import-export/import', [ImportExportController::class, 'import'])->name('import-export.import');
+
+    // SaaS Subscription & Billing (User)
+    Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscription.index');
+    Route::post('/subscription/change', [SubscriptionController::class, 'change'])->name('subscription.change');
+    Route::post('/subscription/cancel', [SubscriptionController::class, 'cancel'])->name('subscription.cancel');
+    Route::post('/subscription/resume', [SubscriptionController::class, 'resume'])->name('subscription.resume');
+});
+
+// Admin Subscription & SaaS Management
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/subscriptions', [SubscriptionManagementController::class, 'index'])->name('subscriptions.index');
+    Route::post('/subscriptions/{subscription}/approve', [SubscriptionManagementController::class, 'approve'])->name('subscriptions.approve');
+    Route::post('/subscriptions/{subscription}/reject', [SubscriptionManagementController::class, 'reject'])->name('subscriptions.reject');
+    Route::post('/users/{user}/assign-plan', [SubscriptionManagementController::class, 'assignPlan'])->name('subscriptions.assign');
+
+    // SaaS Plans CRUD Management
+    Route::resource('plans', PlanController::class)->except(['create', 'show', 'edit']);
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

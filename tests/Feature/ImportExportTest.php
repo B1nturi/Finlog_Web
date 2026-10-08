@@ -5,8 +5,18 @@ namespace Tests\Feature;
 use App\Models\User;
 use Tests\TestCase;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\MenuSeeder;
+
 class ImportExportTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(MenuSeeder::class);
+    }
     public function test_unified_import_export_screen_can_be_rendered(): void
     {
         $user = User::factory()->create();

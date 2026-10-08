@@ -22,6 +22,47 @@
 
     <div class="space-y-6 sm:space-y-8"> 
         
+        {{-- SaaS Plan Pulse Card --}}
+        @php
+            $dashboardPlan = Auth::user()->currentPlan();
+            $planLimitService = app(\App\Services\PlanLimitService::class);
+            $dashboardUsage = $planLimitService->getUsage(Auth::user());
+        @endphp
+        <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
+            <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/5 rounded-full blur-xl pointer-events-none"></div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white shrink-0 shadow-inner">
+                        <svg class="w-5 h-5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-200">Plan Tier:</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white/20 text-white backdrop-blur-sm">
+                                {{ $dashboardPlan->name }}
+                            </span>
+                            @if($dashboardPlan->isFree())
+                                <span class="text-[11px] text-indigo-300">(Free Tier)</span>
+                            @else
+                                <span class="text-[11px] text-emerald-300 font-semibold">&bull; Active Subscriber</span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-indigo-100/80 mt-1">
+                            Monthly transactions: <strong class="text-white">{{ $dashboardUsage['transactions']['used'] }}</strong> / {{ $dashboardUsage['transactions']['unlimited'] ? 'Unlimited' : $dashboardUsage['transactions']['max'] }} &bull; 
+                            Accounts: <strong class="text-white">{{ $dashboardUsage['accounts']['used'] }}</strong> / {{ $dashboardUsage['accounts']['unlimited'] ? 'Unlimited' : $dashboardUsage['accounts']['max'] }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="{{ route('subscription.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-indigo-900 hover:bg-indigo-50 font-bold text-xs shadow-md transition">
+                        <span>{{ $dashboardPlan->isFree() ? 'Upgrade Plan' : 'Manage Subscription' }}</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+
         <!-- === 4 KPI Stats Grid (2 cols on mobile, 4 on desktop) === -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
             

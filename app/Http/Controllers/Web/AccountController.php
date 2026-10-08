@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Services\PlanLimitService;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,24 +16,27 @@ class AccountController extends Controller
      */
     public function index(Request $request)
     {
-
         // Fetch accounts belonging to the logged-in user
-        // distinct() is not needed here, but ensure we only get the user's data
         $accounts = Account::where('user_id', Auth::id())
             ->orderBy('created_at', 'desc')
             ->paginate(10);
-        // API Response
-        // if ($request->wantsJson() || $request->is('api/*')) {
-        //     return response()->json($accounts);
-        // }
+
         return view('accounts.index', compact('accounts'));
     }
 
     /**
      * Store a newly created account in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, PlanLimitService $planLimitService)
     {
+        $user = $request->user();
+
+        if (!$planLimitService->canCreateAccount($user)) {
+            $plan = $user->currentPlan();
+            return redirect()->route('accounts.index')
+                ->with('error', "You have reached the maximum limit of {$plan->max_accounts} accounts allowed on the {$plan->name} plan. Upgrade to Pro or Enterprise to create more accounts.");
+        }
+
         $request->validate([
             'name' => [
                 'required',

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Category;
+use App\Services\PlanLimitService;
+use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 
@@ -55,8 +56,16 @@ class CategoryController extends Controller
     /**
      * Store a newly created category in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, PlanLimitService $planLimitService)
     {
+        $user = $request->user();
+
+        if (!$planLimitService->canCreateCategory($user)) {
+            $plan = $user->currentPlan();
+            return redirect()->route('categories.index')
+                ->with('error', "You have reached the maximum limit of {$plan->max_categories} categories allowed on the {$plan->name} plan. Upgrade to Pro or Enterprise to create more categories.");
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required', 
@@ -157,11 +166,6 @@ class CategoryController extends Controller
         }
 
         // 2. Handle subcategories (Children)
-        // Since this model uses SoftDeletes, deleting the parent will leave children orphaned.
-        // Uncomment the line below if you want to soft-delete all children when the parent is deleted:
-        // $category->children()->delete();
-        
-        // Alternatively, if you want to keep the children but move them to the root level:
         $category->children()->update(['parent_id' => null]);
 
         // 3. Soft delete the category itself

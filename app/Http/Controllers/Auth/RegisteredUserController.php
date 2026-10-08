@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +43,19 @@ class RegisteredUserController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
+
+        // Auto-assign Free plan to new SaaS user
+        $freePlan = Plan::where('slug', 'free')->first() ?? Plan::where('price', 0)->first();
+        if ($freePlan) {
+            Subscription::create([
+                'user_id' => $user->id,
+                'plan_id' => $freePlan->id,
+                'status' => 'active',
+                'current_period_start' => Carbon::now(),
+                'current_period_end' => Carbon::now()->addYear(),
+                'approved_at' => Carbon::now(),
+            ]);
+        }
 
         event(new Registered($user));
 

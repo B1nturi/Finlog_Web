@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Services\TransactionExcelService;
+use App\Services\PlanLimitService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -182,6 +183,23 @@ class TransactionController extends Controller
             ]);
         }
 
+        $planLimitService = app(PlanLimitService::class);
+        $user = $request->user();
+        $txCount = $request->has('transactions') && is_array($request->input('transactions'))
+            ? count($request->input('transactions'))
+            : 1;
+
+        if (!$planLimitService->canCreateTransaction($user, $txCount)) {
+            $plan = $user->currentPlan();
+            return redirect()->route('transactions.index')
+                ->with('error', "You have reached your monthly transaction limit ({$plan->max_transactions_per_month}) on the {$plan->name} plan. Upgrade to Pro for 1,000 transactions/month or Enterprise for unlimited.");
+        }
+
+        if (($request->hasFile('attachment') || $request->hasFile('transactions.0.attachment')) && !$planLimitService->canUploadAttachment($user)) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Receipt attachment uploads require a Pro or Enterprise plan. Upgrade your plan to attach receipts.");
+        }
+
         $allowedTypeIds = TransactionType::whereIn('name', self::STANDARD_TYPES)->pluck('id')->all();
 
         $validated = $request->validate([
@@ -261,6 +279,23 @@ class TransactionController extends Controller
         }
 
         $userId = Auth::id();
+        $planLimitService = app(PlanLimitService::class);
+        $user = $request->user();
+        $txCount = $request->has('transactions') && is_array($request->input('transactions'))
+            ? count($request->input('transactions'))
+            : 1;
+
+        if (!$planLimitService->canCreateTransaction($user, $txCount)) {
+            $plan = $user->currentPlan();
+            return redirect()->route('transactions.index')
+                ->with('error', "You have reached your monthly transaction limit ({$plan->max_transactions_per_month}) on the {$plan->name} plan. Upgrade to Pro for 1,000 transactions/month or Enterprise for unlimited.");
+        }
+
+        if (($request->hasFile('attachment') || $request->hasFile('transactions.0.attachment')) && !$planLimitService->canUploadAttachment($user)) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Receipt attachment uploads require a Pro or Enterprise plan. Upgrade your plan to attach receipts.");
+        }
+
         $allowedTypeIds = TransactionType::whereIn('name', self::STANDARD_TYPES)->pluck('id')->all();
 
         $validated = $request->validate([

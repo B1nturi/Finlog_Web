@@ -47,12 +47,62 @@
                             </x-dropdown>
                         @endif
                     @endforeach
+
+                    {{-- Admin Dropdown Menu (Directly Beside Setup Menu - Visible Only for Admin) --}}
+                    @auth
+                        @if(Auth::user()->isAdmin())
+                            <x-dropdown align="left" width="48">
+                                <x-slot name="trigger">
+                                    <button class="inline-flex items-center px-3 py-2 rounded-xl text-sm font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50/70 dark:hover:bg-rose-950/40 focus:outline-none transition duration-150 ease-in-out {{ request()->routeIs('admin.*') ? 'bg-rose-50/80 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300' : '' }}">
+                                        <svg class="me-1.5 w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                                        <span>Admin</span>
+                                        <svg class="ms-1.5 h-4 w-4 text-rose-400 transition-transform duration-150" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                        </svg>
+                                    </button>
+                                </x-slot>
+
+                                <x-slot name="content">
+                                    <x-dropdown-link :href="route('admin.subscriptions.index')" :active="request()->routeIs('admin.subscriptions.*')">
+                                        {{ 'Subscriptions' }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link :href="route('admin.plans.index')" :active="request()->routeIs('admin.plans.*')">
+                                        {{ 'Plan Management' }}
+                                    </x-dropdown-link>
+                                </x-slot>
+                            </x-dropdown>
+                        @endif
+                    @endauth
                 </div>
             </div>
 
-            {{-- Right: Quick Add + Profile Dropdown + Mobile Hamburger --}}
-            <div class="flex items-center gap-3">
+            {{-- Right: SaaS Badge + Quick Add + Profile Dropdown + Mobile Hamburger --}}
+            <div class="flex items-center gap-2.5 sm:gap-3">
                 
+                {{-- SaaS Active Plan Pill --}}
+                @auth
+                    @php
+                        $navPlan = Auth::user()->currentPlan();
+                    @endphp
+                    @if($navPlan)
+                        <a href="{{ route('subscription.index') }}" 
+                           class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all duration-150 hover:scale-102
+                           @if($navPlan->slug === 'enterprise')
+                               bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-300/80 dark:border-amber-700/60 hover:bg-amber-500/20
+                           @elseif($navPlan->slug === 'pro')
+                               bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-300/80 dark:border-indigo-700/60 hover:bg-indigo-500/20
+                           @else
+                               bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-200/60
+                           @endif">
+                            <span class="w-2 h-2 rounded-full {{ $navPlan->slug === 'free' ? 'bg-gray-400' : 'bg-emerald-500 animate-pulse' }}"></span>
+                            <span>{{ $navPlan->name }}</span>
+                            @if($navPlan->slug === 'free')
+                                <span class="text-[10px] uppercase font-extrabold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded">Upgrade</span>
+                            @endif
+                        </a>
+                    @endif
+                @endauth
+
                 {{-- Desktop Quick Add Transaction Shortcut --}}
                 <div class="hidden sm:block">
                     <a href="{{ route('transactions.index', ['open_create' => 1]) }}"
@@ -82,6 +132,16 @@
                                 <p class="text-gray-400 dark:text-gray-500">Signed in as</p>
                                 <p class="font-bold text-gray-800 dark:text-gray-200 truncate mt-0.5">{{ Auth::user()->email }}</p>
                             </div>
+
+                            @if(Auth::user()->isAdmin())
+                                <x-dropdown-link :href="route('admin.subscriptions.index')" class="text-rose-600 dark:text-rose-400 font-bold">
+                                    {{ 'Admin: Subscriptions' }}
+                                </x-dropdown-link>
+                            @endif
+
+                            <x-dropdown-link :href="route('subscription.index')">
+                                {{ 'Subscription & Plans' }}
+                            </x-dropdown-link>
 
                             <x-dropdown-link :href="route('profile.edit')">
                                 {{ 'Profile Settings' }}
@@ -143,10 +203,28 @@
                         </div>
                     @endif
                 @endforeach
+
+                {{-- Admin Menu (Mobile - Beside Setup) --}}
+                @auth
+                    @if(Auth::user()->isAdmin())
+                        <div class="pt-3 pb-1 px-4 text-[11px] font-bold text-rose-500 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                            <span>Admin Management</span>
+                        </div>
+                        <div class="space-y-1">
+                            <x-responsive-nav-link :href="route('admin.subscriptions.index')" :active="request()->routeIs('admin.subscriptions.*')" class="ps-6">
+                                {{ 'Subscriptions' }}
+                            </x-responsive-nav-link>
+                            <x-responsive-nav-link :href="route('admin.plans.index')" :active="request()->routeIs('admin.plans.*')" class="ps-6">
+                                {{ 'Plan Management' }}
+                            </x-responsive-nav-link>
+                        </div>
+                    @endif
+                @endauth
             </div>
         </div>
 
-        <!-- Responsive Profile Settings -->
+        <!-- Responsive Profile & Subscription Settings -->
         <div class="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/40">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-sm flex items-center justify-center shrink-0">
@@ -156,6 +234,21 @@
                     <div class="font-bold text-sm text-gray-900 dark:text-gray-100 truncate">{{ Auth::user()->name }}</div>
                     <div class="font-medium text-xs text-gray-500 dark:text-gray-400 truncate">{{ Auth::user()->email }}</div>
                 </div>
+            </div>
+
+            @if(Auth::user()->isAdmin())
+                <div class="mb-2">
+                    <a href="{{ route('admin.subscriptions.index') }}" class="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-bold rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        Admin: Manage Subscriptions
+                    </a>
+                </div>
+            @endif
+
+            <div class="mb-3 px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Current Plan</span>
+                <a href="{{ route('subscription.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    {{ Auth::user()->currentPlan()->name }} &bull; Manage
+                </a>
             </div>
 
             <div class="grid grid-cols-2 gap-2">

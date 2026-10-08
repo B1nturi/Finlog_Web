@@ -13,70 +13,95 @@ class MenuSeeder extends Seeder
     public function run(): void
     {
         // 1. Standalone Menu: Dashboard
-        Menu::create([
-            'name' => 'Dashboard',
-            'route' => 'dashboard',
-            'parent_id' => null,
-            'order' => 1,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'dashboard'],
+            [
+                'name' => 'Dashboard',
+                'parent_id' => null,
+                'order' => 1,
+            ]
+        );
 
         // 2. Menu Header (Dropdown): Finance
-        $financeHeader = Menu::create([
-            'name' => 'Finance',
-            'route' => null, // Headers don't have routes, they just open the dropdown
-            'parent_id' => null,
-            'order' => 2,
-        ]);
+        $financeHeader = Menu::firstOrCreate(
+            ['name' => 'Finance', 'parent_id' => null],
+            [
+                'route' => null,
+                'order' => 2,
+            ]
+        );
 
-        Menu::create([
-            'name' => 'Transactions',
-            'route' => 'transactions.index',
-            'parent_id' => $financeHeader->id,
-            'order' => 1,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'transactions.index'],
+            [
+                'name' => 'Transactions',
+                'parent_id' => $financeHeader->id,
+                'order' => 1,
+            ]
+        );
 
-        Menu::create([
-            'name' => 'Debt/Loans',
-            'route' => 'debt-loans.index',
-            'parent_id' => $financeHeader->id,
-            'order' => 2,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'debt-loans.index'],
+            [
+                'name' => 'Debt/Loans',
+                'parent_id' => $financeHeader->id,
+                'order' => 2,
+            ]
+        );
 
-        Menu::create([
-            'name' => 'Import/Export',
-            'route' => 'import-export.index',
-            'parent_id' => $financeHeader->id,
-            'order' => 3,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'import-export.index'],
+            [
+                'name' => 'Import/Export',
+                'parent_id' => $financeHeader->id,
+                'order' => 3,
+            ]
+        );
         
         // 3. Menu Header (Dropdown): Setup
-        $setupHeader = Menu::create([
-            'name' => 'Setup',
-            'route' => null, // Headers don't have routes, they just open the dropdown
-            'parent_id' => null,
-            'order' => 3,
-        ]);
+        $setupHeader = Menu::firstOrCreate(
+            ['name' => 'Setup', 'parent_id' => null],
+            [
+                'route' => null,
+                'order' => 3,
+            ]
+        );
 
         // 4. Child Menus (Under Setup)
-        Menu::create([
-            'name' => 'Accounts',
-            'route' => 'accounts.index',
-            'parent_id' => $setupHeader->id,
-            'order' => 1,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'accounts.index'],
+            [
+                'name' => 'Accounts',
+                'parent_id' => $setupHeader->id,
+                'order' => 1,
+            ]
+        );
 
-        Menu::create([
-            'name' => 'Categories',
-            'route' => 'categories.index',
-            'parent_id' => $setupHeader->id,
-            'order' => 2,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'categories.index'],
+            [
+                'name' => 'Categories',
+                'parent_id' => $setupHeader->id,
+                'order' => 2,
+            ]
+        );
 
-        Menu::create([
-            'name' => 'Contacts',
-            'route' => 'contacts.index',
-            'parent_id' => $setupHeader->id,
-            'order' => 3,
-        ]);
+        Menu::firstOrCreate(
+            ['route' => 'contacts.index'],
+            [
+                'name' => 'Contacts',
+                'parent_id' => $setupHeader->id,
+                'order' => 3,
+            ]
+        );
+
+        Menu::firstOrCreate(
+            ['route' => 'subscription.index'],
+            [
+                'name' => 'Subscription',
+                'parent_id' => $setupHeader->id,
+                'order' => 4,
+            ]
+        );
     }
 }
