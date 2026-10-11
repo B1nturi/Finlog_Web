@@ -191,36 +191,6 @@
             }
         },
 
-        // Export Current View to CSV
-        exportToCSV() {
-            const table = document.getElementById('transactions-table');
-            if (!table) return;
-
-            let csv = [];
-            const quote = String.fromCharCode(34);
-            const rows = table.querySelectorAll('tr');
-
-            for (let i = 0; i < rows.length; i++) {
-                let row = [], cols = rows[i].querySelectorAll('td, th');
-                // Exclude the last column (Actions)
-                for (let j = 0; j < cols.length - 1; j++) {
-                    let text = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/\s+/g, ' ').trim();
-                    text = text.replace(new RegExp(quote, 'g'), quote + quote);
-                    row.push(quote + text + quote);
-                }
-                if (row.length > 0) csv.push(row.join(','));
-            }
-
-            const csvFile = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const downloadLink = document.createElement('a');
-            downloadLink.download = 'transactions_' + new Date().toISOString().split('T')[0] + '.csv';
-            downloadLink.href = window.URL.createObjectURL(csvFile);
-            downloadLink.style.display = 'none';
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-        },
-
         init() {
             // Auto open create modal if requested via query string
             const urlParams = new URLSearchParams(window.location.search);
@@ -262,20 +232,6 @@
         </x-slot>
 
         <div class="space-y-6">
-
-            {{-- Alert / Status Notifications --}}
-            @if (session('status'))
-                <div
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-init="setTimeout(() => show = false, 4500)"
-                    class="flex items-center gap-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-4 py-3 rounded-xl shadow-sm transition-all duration-500" role="alert">
-                    <svg class="w-5 h-5 text-emerald-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                    </svg>
-                    <span class="text-sm font-medium">{{ session('status') }}</span>
-                </div>
-            @endif
 
             {{-- Validation Errors --}}
             @if ($errors->any())
