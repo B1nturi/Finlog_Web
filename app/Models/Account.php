@@ -40,13 +40,13 @@ class Account extends Model
     {
         $added = $this->transactions()
             ->whereHas('transactionType', fn ($query) => $query->where('operation', 'add'))
-            ->sum('amount');
+            ->sum('credit');
         $subtracted = $this->transactions()
             ->whereHas('transactionType', fn ($query) => $query->whereIn('operation', ['subtract', 'transfer']))
-            ->sum('amount');
+            ->sum('debit');
         $received = $this->incomingTransactions()
             ->whereHas('transactionType', fn ($query) => $query->where('operation', 'transfer'))
-            ->sum('amount');
+            ->sum('debit');
 
         return (float) $added - (float) $subtracted + (float) $received;
     }

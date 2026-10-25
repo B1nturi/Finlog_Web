@@ -12,6 +12,8 @@ class Transaction extends Model
     protected $fillable = [
         'user_id', 
         'transaction_type_id', 
+        'debit',
+        'credit',
         'amount', 
         'transaction_date',
         'account_id', 
@@ -24,16 +26,72 @@ class Transaction extends Model
 
     protected $casts = [
         'transaction_date' => 'date',
-        'amount' => 'decimal:2',
+        'debit' => 'decimal:2',
+        'credit' => 'decimal:2',
     ];
 
     protected $appends = [
         'attachment_url',
+        'amount',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Transaction $transaction) {
+            // If virtual amount was set or debit & credit are zero:
+            if ((empty($transaction->debit) || (float) $transaction->debit === 0.0) &&
+                (empty($transaction->credit) || (float) $transaction->credit === 0.0)) {
+                $rawAmount = $transaction->getAttributes()['amount'] ?? null;
+                if ($rawAmount !== null && (float) $rawAmount > 0) {
+                    $transaction->setDebitCreditFromAmount((float) $rawAmount);
+                }
+            }
+
+            // Remove virtual amount attribute before writing to DB
+            unset($transaction->attributes['amount']);
+        });
+    }
+
+    public function setDebitCreditFromAmount(float $amount, ?int $typeId = null): void
+    {
+        $type = $this->transactionType;
+        $typeId = $typeId ?? $this->transaction_type_id;
+        if (!$type && $typeId) {
+            $type = TransactionType::find($typeId);
+        }
+
+        $operation = $type?->operation ?? 'subtract';
+        if ($operation === 'add') {
+            $this->attributes['credit'] = $amount;
+            $this->attributes['debit'] = 0;
+        } else {
+            $this->attributes['debit'] = $amount;
+            $this->attributes['credit'] = 0;
+        }
+    }
 
     public function getAttachmentUrlAttribute(): ?string
     {
         return $this->attachment ? asset('storage/' . $this->attachment) : null;
+    }
+
+    public function getAmountAttribute(): float
+    {
+        return (float) ($this->credit > 0 ? $this->credit : $this->debit);
+    }
+
+    public function setAmountAttribute($value): void
+    {
+        $this->setDebitCreditFromAmount((float) $value);
+    }
+
+    public static function determineDebitCredit(float $amount, TransactionType|string $typeOrOperation): array
+    {
+        $operation = $typeOrOperation instanceof TransactionType ? $typeOrOperation->operation : $typeOrOperation;
+        if ($operation === 'add') {
+            return ['credit' => $amount, 'debit' => 0];
+        }
+        return ['debit' => $amount, 'credit' => 0];
     }
     
     public function user()

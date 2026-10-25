@@ -10,7 +10,8 @@
                     <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
                     <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Account(s)</th>
                     <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category & Notes</th>
-                    <th scope="col" class="px-6 py-3.5 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
+                    <th scope="col" class="px-4 py-3.5 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Debit (Dr)</th>
+                    <th scope="col" class="px-4 py-3.5 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Credit (Cr)</th>
                     <th scope="col" class="px-6 py-3.5 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                 </tr>
             </thead>
@@ -115,11 +116,26 @@
                             </div>
                         </td>
 
-                        {{-- Amount --}}
-                        <td class="px-6 py-4 whitespace-nowrap text-right">
-                            <span class="text-base font-black tracking-tight {{ $amountColor }}">
-                                {{ $sign }}৳{{ number_format($tx->amount, 2) }}
-                            </span>
+                        {{-- Debit --}}
+                        <td class="px-4 py-4 whitespace-nowrap text-right">
+                            @if((float) $tx->debit > 0)
+                                <span class="text-sm font-black tracking-tight text-rose-600 dark:text-rose-400">
+                                    ৳{{ number_format($tx->debit, 2) }}
+                                </span>
+                            @else
+                                <span class="text-xs text-gray-400 dark:text-gray-500">-</span>
+                            @endif
+                        </td>
+
+                        {{-- Credit --}}
+                        <td class="px-4 py-4 whitespace-nowrap text-right">
+                            @if((float) $tx->credit > 0)
+                                <span class="text-sm font-black tracking-tight text-emerald-600 dark:text-emerald-400">
+                                    ৳{{ number_format($tx->credit, 2) }}
+                                </span>
+                            @else
+                                <span class="text-xs text-gray-400 dark:text-gray-500">-</span>
+                            @endif
                         </td>
 
                         {{-- Actions --}}
@@ -153,7 +169,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-16 text-center">
+                        <td colspan="7" class="px-6 py-16 text-center">
                             <div class="max-w-sm mx-auto flex flex-col items-center">
                                 <div class="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400 mb-3">
                                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -234,8 +250,18 @@
                             </div>
                         @endif
                     </div>
-                    <div class="text-lg font-black tracking-tight {{ $amountColor }}">
-                        {{ $sign }}৳{{ number_format($tx->amount, 2) }}
+                    <div class="text-right">
+                        @if((float) $tx->credit > 0)
+                            <div class="text-base font-black tracking-tight text-emerald-600 dark:text-emerald-400">
+                                +৳{{ number_format($tx->credit, 2) }}
+                            </div>
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-600 dark:text-emerald-400">Credit</span>
+                        @else
+                            <div class="text-base font-black tracking-tight text-rose-600 dark:text-rose-400">
+                                -৳{{ number_format($tx->debit, 2) }}
+                            </div>
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-rose-600 dark:text-rose-400">Debit</span>
+                        @endif
                     </div>
                 </div>
 

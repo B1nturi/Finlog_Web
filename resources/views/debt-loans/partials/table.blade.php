@@ -11,7 +11,8 @@
                     <th class="px-6 py-3.5">Contact</th>
                     <th class="px-6 py-3.5">Account</th>
                     <th class="px-6 py-3.5">Notes & Receipt</th>
-                    <th class="px-6 py-3.5 text-right">Amount</th>
+                    <th class="px-4 py-3.5 text-right">Debit (Dr)</th>
+                    <th class="px-4 py-3.5 text-right">Credit (Cr)</th>
                     <th class="px-6 py-3.5 text-right">Actions</th>
                 </tr>
             </thead>
@@ -108,9 +109,22 @@
                             </div>
                         </td>
 
-                        {{-- Amount --}}
-                        <td class="px-6 py-4 whitespace-nowrap text-right font-black text-sm {{ $isInflow ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
-                            {{ $isInflow ? '+' : '-' }}৳{{ number_format($tx->amount, 2) }}
+                        {{-- Debit --}}
+                        <td class="px-4 py-4 whitespace-nowrap text-right font-black text-sm">
+                            @if((float) $tx->debit > 0)
+                                <span class="text-rose-600 dark:text-rose-400">৳{{ number_format($tx->debit, 2) }}</span>
+                            @else
+                                <span class="text-xs text-gray-400 dark:text-gray-500 font-normal">-</span>
+                            @endif
+                        </td>
+
+                        {{-- Credit --}}
+                        <td class="px-4 py-4 whitespace-nowrap text-right font-black text-sm">
+                            @if((float) $tx->credit > 0)
+                                <span class="text-emerald-600 dark:text-emerald-400">৳{{ number_format($tx->credit, 2) }}</span>
+                            @else
+                                <span class="text-xs text-gray-400 dark:text-gray-500 font-normal">-</span>
+                            @endif
                         </td>
 
                         {{-- Actions --}}
@@ -140,7 +154,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-12 text-center text-gray-400 dark:text-gray-500 text-xs">
+                        <td colspan="8" class="px-6 py-12 text-center text-gray-400 dark:text-gray-500 text-xs">
                             <div class="flex flex-col items-center justify-center gap-2">
                                 <svg class="w-8 h-8 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
@@ -208,9 +222,17 @@
                     </div>
 
                     <div class="text-right">
-                        <span class="font-black text-base {{ $isInflow ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
-                            {{ $isInflow ? '+' : '-' }}৳{{ number_format($tx->amount, 2) }}
-                        </span>
+                        @if((float) $tx->credit > 0)
+                            <div class="font-black text-base text-emerald-600 dark:text-emerald-400">
+                                +৳{{ number_format($tx->credit, 2) }}
+                            </div>
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-600 dark:text-emerald-400">Credit</span>
+                        @else
+                            <div class="font-black text-base text-rose-600 dark:text-rose-400">
+                                -৳{{ number_format($tx->debit, 2) }}
+                            </div>
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-rose-600 dark:text-rose-400">Debit</span>
+                        @endif
                     </div>
                 </div>
 

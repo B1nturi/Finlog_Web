@@ -132,7 +132,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('transaction_type_id')->constrained();
-            $table->decimal('amount', 18, 4);
+            $table->decimal('debit', 18, 4)->default(0);
+            $table->decimal('credit', 18, 4)->default(0);
             $table->date('transaction_date');
             $table->foreignId('account_id')->constrained()->restrictOnDelete();
             $table->foreignId('to_account_id')->nullable()->constrained('accounts')->restrictOnDelete();

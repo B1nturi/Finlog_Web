@@ -66,7 +66,7 @@ class TransactionController extends Controller
                     ->orWhereHas('toAccount', fn ($taq) => $taq->where('name', 'like', "%{$search}%"));
 
                 if (is_numeric($search)) {
-                    $q->orWhere('amount', $search);
+                    $q->orWhere('debit', $search)->orWhere('credit', $search);
                 }
             });
         }
@@ -86,9 +86,9 @@ class TransactionController extends Controller
         $expenseTypeId = $types->get('Expense')?->id;
         $transferTypeId = $types->get('Transfer')?->id;
 
-        $totalIncome = (float) (clone $query)->where('transaction_type_id', $incomeTypeId)->sum('amount');
-        $totalExpense = (float) (clone $query)->where('transaction_type_id', $expenseTypeId)->sum('amount');
-        $totalTransfer = (float) (clone $query)->where('transaction_type_id', $transferTypeId)->sum('amount');
+        $totalIncome = (float) (clone $query)->where('transaction_type_id', $incomeTypeId)->sum('credit');
+        $totalExpense = (float) (clone $query)->where('transaction_type_id', $expenseTypeId)->sum('debit');
+        $totalTransfer = (float) (clone $query)->where('transaction_type_id', $transferTypeId)->sum('debit');
         $netCashflow = $totalIncome - $totalExpense;
         $totalCount = (clone $query)->count();
 
@@ -109,10 +109,10 @@ class TransactionController extends Controller
                 $query->orderBy('transaction_date', 'asc')->orderBy('created_at', 'asc');
                 break;
             case 'amount_desc':
-                $query->orderBy('amount', 'desc')->orderBy('transaction_date', 'desc');
+                $query->orderByRaw('(debit + credit) desc')->orderBy('transaction_date', 'desc');
                 break;
             case 'amount_asc':
-                $query->orderBy('amount', 'asc')->orderBy('transaction_date', 'desc');
+                $query->orderByRaw('(debit + credit) asc')->orderBy('transaction_date', 'desc');
                 break;
             case 'date_desc':
             default:
@@ -239,7 +239,7 @@ class TransactionController extends Controller
         }
         unset($transactionData);
 
-        DB::transaction(function () use ($request, $validated, $userId) {
+        DB::transaction(function () use ($request, $validated, $userId, $transactionTypes) {
             foreach ($validated['transactions'] as $index => $tx) {
                 $attachmentPath = null;
                 if ($request->hasFile('attachment') && $index === 0) {
@@ -248,6 +248,9 @@ class TransactionController extends Controller
                     $attachmentPath = $request->file("transactions.{$index}.attachment")->store('attachments/transactions', 'public');
                 }
 
+                $txType = $transactionTypes[$tx['transaction_type_id']];
+                $debitCredit = Transaction::determineDebitCredit((float) $tx['amount'], $txType);
+
                 Transaction::create([
                     'user_id' => $userId,
                     'transaction_type_id' => $tx['transaction_type_id'],
@@ -255,7 +258,8 @@ class TransactionController extends Controller
                     'to_account_id' => $tx['to_account_id'] ?? null,
                     'category_id' => $tx['category_id'] ?? null,
                     'contact_id' => null,
-                    'amount' => $tx['amount'],
+                    'debit' => $debitCredit['debit'],
+                    'credit' => $debitCredit['credit'],
                     'transaction_date' => $tx['transaction_date'],
                     'notes' => $tx['notes'] ?? null,
                     'attachment' => $attachmentPath,
@@ -344,6 +348,11 @@ class TransactionController extends Controller
             }
             $validated['attachment'] = $request->file('attachment')->store('attachments/transactions', 'public');
         }
+
+        $debitCredit = Transaction::determineDebitCredit((float) $validated['amount'], $transactionType);
+        $validated['debit'] = $debitCredit['debit'];
+        $validated['credit'] = $debitCredit['credit'];
+        unset($validated['amount']);
 
         $transaction->update($validated);
 

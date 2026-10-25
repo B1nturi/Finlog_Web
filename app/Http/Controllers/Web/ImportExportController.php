@@ -247,13 +247,16 @@ class ImportExportController extends Controller
                 }
             }
 
+            $debitCredit = Transaction::determineDebitCredit((float) $row['amount'], $type);
+
             $transactions[] = [
                 'transaction_type_id' => $type->id,
                 'account_id' => $account->id,
                 'to_account_id' => ($type->name === 'Transfer') ? $toAccount?->id : null,
                 'category_id' => in_array($type->name, ['Income', 'Expense'], true) ? $category?->id : null,
                 'contact_id' => in_array($type->name, self::DEBT_LOAN_TYPES, true) ? $contact?->id : null,
-                'amount' => $row['amount'],
+                'debit' => $debitCredit['debit'],
+                'credit' => $debitCredit['credit'],
                 'transaction_date' => $date->toDateString(),
                 'notes' => $row['notes'] ?? null,
             ];

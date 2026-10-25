@@ -110,7 +110,8 @@ class TransferController extends Controller
             'transaction_type_id' => $transferType->id,
             'account_id' => $request->from_account_id,
             'to_account_id' => $request->to_account_id,
-            'amount' => $request->amount,
+            'debit' => (float) $request->amount,
+            'credit' => 0,
             'transaction_date' => $request->transfer_date,
             'notes' => $request->notes,
             'attachment' => $attachmentPath,
@@ -156,7 +157,8 @@ class TransferController extends Controller
         $updateData = [
             'account_id' => $request->from_account_id,
             'to_account_id' => $request->to_account_id,
-            'amount' => $request->amount,
+            'debit' => (float) $request->amount,
+            'credit' => 0,
             'transaction_date' => $request->transfer_date,
             'notes' => $request->notes,
         ];

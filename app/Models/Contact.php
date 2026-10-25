@@ -27,10 +27,10 @@ class Contact extends Model
     {
         $added = $this->transactions()
             ->whereHas('transactionType', fn ($query) => $query->where('operation', 'add'))
-            ->sum('amount');
+            ->sum('credit');
         $subtracted = $this->transactions()
             ->whereHas('transactionType', fn ($query) => $query->where('operation', 'subtract'))
-            ->sum('amount');
+            ->sum('debit');
 
         return (float) $added - (float) $subtracted;
     }

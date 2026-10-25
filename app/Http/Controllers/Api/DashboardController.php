@@ -33,24 +33,24 @@ class DashboardController extends Controller
         // 2. All-time stats
         $totalIncome = (float) Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $addTypeIds)
-            ->sum('amount');
+            ->sum('credit');
             
         $totalExpense = (float) Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $subtractTypeIds)
-            ->sum('amount');
+            ->sum('debit');
 
         // 3. Current Month Stats (Specific for trend analysis)
         $monthlyIncome = (float) Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $addTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
-            ->sum('amount');
+            ->sum('credit');
 
         $monthlyExpense = (float) Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $subtractTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
-            ->sum('amount');
+            ->sum('debit');
 
         // 4. Accounts and Activity
         $activeAccounts = $accounts->count();

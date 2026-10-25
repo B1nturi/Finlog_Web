@@ -34,24 +34,24 @@ class DashboardController extends Controller
         // 2. All-time stats
         $totalIncome = Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $addTypeIds)
-            ->sum('amount');
+            ->sum('credit');
             
         $totalExpense = Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $subtractTypeIds)
-            ->sum('amount');
+            ->sum('debit');
 
         // 3. Current Month Stats (Specific for trend analysis)
         $monthlyIncome = Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $addTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
-            ->sum('amount');
+            ->sum('credit');
 
         $monthlyExpense = Transaction::where('user_id', $userId)
             ->whereIn('transaction_type_id', $subtractTypeIds)
             ->whereMonth('transaction_date', $now->month)
             ->whereYear('transaction_date', $now->year)
-            ->sum('amount');
+            ->sum('debit');
 
         $monthlyTrend = collect(range(5, 0))->map(function (int $monthsAgo) use ($now, $userId, $addTypeIds, $subtractTypeIds) {
             $month = $now->copy()->subMonths($monthsAgo);
@@ -62,12 +62,12 @@ class DashboardController extends Controller
                     ->whereIn('transaction_type_id', $addTypeIds)
                     ->whereMonth('transaction_date', $month->month)
                     ->whereYear('transaction_date', $month->year)
-                    ->sum('amount'),
+                    ->sum('credit'),
                 'expense' => (float) Transaction::where('user_id', $userId)
                     ->whereIn('transaction_type_id', $subtractTypeIds)
                     ->whereMonth('transaction_date', $month->month)
                     ->whereYear('transaction_date', $month->year)
-                    ->sum('amount'),
+                    ->sum('debit'),
             ];
         });
 
@@ -78,7 +78,7 @@ class DashboardController extends Controller
             ->whereYear('transaction_date', $now->year)
             ->get()
             ->groupBy(fn ($transaction) => $transaction->category?->name ?? 'Uncategorized')
-            ->map(fn ($transactions) => (float) $transactions->sum('amount'))
+            ->map(fn ($transactions) => (float) $transactions->sum('debit'))
             ->sortDesc()
             ->take(5);
 
