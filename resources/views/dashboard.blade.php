@@ -157,45 +157,162 @@
                 @php
                     $chartWidth = 640;
                     $chartHeight = 240;
-                    $chartMax = max(1, collect($monthlyTrend)->flatMap(fn ($month) => [$month['income'], $month['expense']])->max() * 1.15);
-                    $chartX = fn ($index) => 28 + ($index * (($chartWidth - 48) / max(1, count($monthlyTrend) - 1)));
-                    $chartY = fn ($amount) => $chartHeight - 28 - (($amount / $chartMax) * ($chartHeight - 56));
-                    $trendPoints = fn ($key) => collect($monthlyTrend)->values()->map(fn ($month, $index) => $chartX($index) . ',' . $chartY($month[$key]))->implode(' ');
                     $expenseTotal = max(1, (float) $monthlyExpense);
+                    $defaultCustomRange = [
+                        'from_month' => now()->startOfMonth()->subMonths(5)->format('Y-m'),
+                        'from_m' => (int) now()->startOfMonth()->subMonths(5)->month,
+                        'from_y' => (int) now()->startOfMonth()->subMonths(5)->year,
+                        'to_month' => now()->startOfMonth()->format('Y-m'),
+                        'to_m' => (int) now()->startOfMonth()->month,
+                        'to_y' => (int) now()->startOfMonth()->year,
+                        'label' => now()->startOfMonth()->subMonths(5)->format('M Y') . ' – ' . now()->startOfMonth()->format('M Y'),
+                    ];
+                    $rangeInfo = $customRange ?? $defaultCustomRange;
+                    $periodMeta = [
+                        '6m' => ['short' => '6M', 'title' => '6 Months', 'aria' => 'Income and expenses trend over the last 6 months'],
+                        '1y' => ['short' => '1Y', 'title' => '1 Year', 'aria' => 'Income and expenses trend over the last 1 year'],
+                        '5y' => ['short' => '5Y', 'title' => '5 Years', 'aria' => 'Income and expenses trend over the last 5 years'],
+                        'custom' => ['short' => 'Custom', 'title' => 'Custom Range', 'aria' => 'Income and expenses trend for ' . $rangeInfo['label']],
+                    ];
+                    $trendsByPeriod = $cashflowTrends ?? ['6m' => $monthlyTrend];
+                    $activePeriod = $selectedPeriod ?? '6m';
+                    $monthOptions = [
+                        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+                        5 => 'May', 6 => 'Jun', 7 => 'Jul', 8 => 'Aug',
+                        9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec',
+                    ];
+                    $currentYear = (int) now()->year;
+                    $yearOptions = range($currentYear + 1, $currentYear - 10);
                 @endphp
 
                 <!-- 1. Cashflow Rhythm Chart -->
-                <section class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-5 sm:p-6 shadow-sm overflow-hidden">
+                <section x-data="{ period: '{{ $activePeriod }}' }" class="bg-white dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl p-5 sm:p-6 shadow-sm overflow-hidden">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-700/70">
                         <div>
                             <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Cashflow Rhythm</span>
-                            <h3 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white mt-0.5">Income vs Expenses (6 Months)</h3>
+                            <h3 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white mt-0.5">
+                                Income vs Expenses
+                                <span x-show="period === '6m'" @if($activePeriod !== '6m') style="display: none;" @endif>(6 Months)</span>
+                                <span x-show="period === '1y'" @if($activePeriod !== '1y') style="display: none;" @endif>(1 Year)</span>
+                                <span x-show="period === '5y'" @if($activePeriod !== '5y') style="display: none;" @endif>(5 Years)</span>
+                                <span x-show="period === 'custom'" @if($activePeriod !== 'custom') style="display: none;" @endif class="text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400">({{ $rangeInfo['label'] }})</span>
+                            </h3>
                         </div>
-                        <div class="flex items-center gap-4 text-xs font-semibold">
-                            <span class="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
-                                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Income
-                            </span>
-                            <span class="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
-                                <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Expenses
-                            </span>
+                        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
+                            {{-- Period Switcher (6M / 1Y / 5Y / Custom) --}}
+                            <div class="inline-flex flex-wrap items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-900/70 border border-gray-200/60 dark:border-gray-700/60">
+                                @foreach($periodMeta as $pKey => $meta)
+                                    <a href="{{ route('dashboard', ['period' => $pKey]) }}"
+                                       @click.prevent="period = '{{ $pKey }}'; window.history.replaceState(null, '', '?period={{ $pKey }}')"
+                                       :class="period === '{{ $pKey }}'
+                                           ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                           : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                                       class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-150">
+                                        {{ $meta['title'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+
+                            <div class="flex items-center gap-3 text-xs font-semibold">
+                                <span class="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Income
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                                    <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Expenses
+                                </span>
+                            </div>
                         </div>
                     </div>
+
+                    {{-- Custom Month & Year Range Selector --}}
+                    <form method="GET" action="{{ route('dashboard') }}" x-show="period === 'custom'" x-transition @if($activePeriod !== 'custom') style="display: none;" @endif class="mt-4 p-3.5 rounded-xl bg-gray-50/80 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-700/70 flex flex-wrap items-end gap-3">
+                        <input type="hidden" name="period" value="custom">
+
+                        <div class="flex items-center gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">From Month</label>
+                                <select name="from_m" class="rounded-lg border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200 py-1.5 pl-2.5 pr-7 focus:ring-indigo-500 focus:border-indigo-500">
+                                    @foreach($monthOptions as $mNum => $mName)
+                                        <option value="{{ $mNum }}" @selected($rangeInfo['from_m'] === $mNum)>{{ $mName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">From Year</label>
+                                <select name="from_y" class="rounded-lg border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200 py-1.5 pl-2.5 pr-7 focus:ring-indigo-500 focus:border-indigo-500">
+                                    @foreach($yearOptions as $yr)
+                                        <option value="{{ $yr }}" @selected($rangeInfo['from_y'] === $yr)>{{ $yr }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <span class="hidden sm:inline-block text-gray-400 dark:text-gray-500 font-bold pb-1.5">&rarr;</span>
+
+                        <div class="flex items-center gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">To Month</label>
+                                <select name="to_m" class="rounded-lg border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200 py-1.5 pl-2.5 pr-7 focus:ring-indigo-500 focus:border-indigo-500">
+                                    @foreach($monthOptions as $mNum => $mName)
+                                        <option value="{{ $mNum }}" @selected($rangeInfo['to_m'] === $mNum)>{{ $mName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">To Year</label>
+                                <select name="to_y" class="rounded-lg border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200 py-1.5 pl-2.5 pr-7 focus:ring-indigo-500 focus:border-indigo-500">
+                                    @foreach($yearOptions as $yr)
+                                        <option value="{{ $yr }}" @selected($rangeInfo['to_y'] === $yr)>{{ $yr }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                            <span>Show Graph</span>
+                        </button>
+                    </form>
                     
                     {{-- Fluid Responsive SVG (scales automatically on mobile without horizontal scroll) --}}
-                    <div class="pt-4 w-full">
-                        <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" class="w-full h-auto max-h-72 overflow-visible" role="img" aria-label="Income and expenses trend over the last six months">
-                            @foreach([0, 0.25, 0.5, 0.75, 1] as $grid)
-                                <line x1="28" x2="{{ $chartWidth - 20 }}" y1="{{ $chartY($chartMax * $grid) }}" y2="{{ $chartY($chartMax * $grid) }}" stroke="currentColor" class="text-gray-100 dark:text-gray-700/60" stroke-width="1" />
-                            @endforeach
-                            <polyline points="{{ $trendPoints('income') }}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-                            <polyline points="{{ $trendPoints('expense') }}" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-                            @foreach($monthlyTrend as $index => $month)
-                                <circle cx="{{ $chartX($index) }}" cy="{{ $chartY($month['income']) }}" r="4" fill="#10b981" stroke="white" stroke-width="2" class="dark:stroke-gray-800" />
-                                <circle cx="{{ $chartX($index) }}" cy="{{ $chartY($month['expense']) }}" r="4" fill="#f43f5e" stroke="white" stroke-width="2" class="dark:stroke-gray-800" />
-                                <text x="{{ $chartX($index) }}" y="{{ $chartHeight - 7 }}" text-anchor="middle" class="fill-gray-400 dark:fill-gray-500 text-[11px] font-medium">{{ $month['label'] }}</text>
-                            @endforeach
-                        </svg>
-                    </div>
+                    @foreach($trendsByPeriod as $pKey => $trendData)
+                        @php
+                            $trendCollection = collect($trendData)->values();
+                            $pointCount = $trendCollection->count();
+                            $labelStep = max(1, (int) ceil($pointCount / 12));
+                            $pChartMax = max(1, $trendCollection->flatMap(fn ($item) => [$item['income'], $item['expense']])->max() * 1.15);
+                            $pChartX = fn ($index) => $pointCount === 1
+                                ? ($chartWidth / 2)
+                                : 32 + ($index * (($chartWidth - 64) / max(1, $pointCount - 1)));
+                            $pChartY = fn ($amount) => $chartHeight - 28 - (($amount / $pChartMax) * ($chartHeight - 56));
+                            $pTrendPoints = fn ($key) => $trendCollection->map(fn ($item, $index) => round($pChartX($index), 1) . ',' . round($pChartY($item[$key]), 1))->implode(' ');
+                        @endphp
+                        <div x-show="period === '{{ $pKey }}'" @if($pKey !== $activePeriod) style="display: none;" @endif class="pt-4 w-full">
+                            <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" class="w-full h-auto max-h-72 overflow-visible" role="img" aria-label="{{ $periodMeta[$pKey]['aria'] ?? 'Income and expenses trend' }}">
+                                @foreach([0, 0.25, 0.5, 0.75, 1] as $grid)
+                                    <line x1="28" x2="{{ $chartWidth - 28 }}" y1="{{ round($pChartY($pChartMax * $grid), 1) }}" y2="{{ round($pChartY($pChartMax * $grid), 1) }}" stroke="currentColor" class="text-gray-100 dark:text-gray-700/60" stroke-width="1" />
+                                @endforeach
+                                @if($pointCount > 1)
+                                    <polyline points="{{ $pTrendPoints('income') }}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                    <polyline points="{{ $pTrendPoints('expense') }}" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                @endif
+                                @foreach($trendCollection as $index => $point)
+                                    @php
+                                        $tooltipLabel = $point['full_label'] ?? $point['label'];
+                                        $showLabel = ($index % $labelStep === 0) || ($index === $pointCount - 1);
+                                    @endphp
+                                    <circle cx="{{ round($pChartX($index), 1) }}" cy="{{ round($pChartY($point['income']), 1) }}" r="4" fill="#10b981" stroke="white" stroke-width="2" class="dark:stroke-gray-800">
+                                        <title>{{ $tooltipLabel }} Income: ৳{{ number_format($point['income'], 2) }}</title>
+                                    </circle>
+                                    <circle cx="{{ round($pChartX($index), 1) }}" cy="{{ round($pChartY($point['expense']), 1) }}" r="4" fill="#f43f5e" stroke="white" stroke-width="2" class="dark:stroke-gray-800">
+                                        <title>{{ $tooltipLabel }} Expense: ৳{{ number_format($point['expense'], 2) }}</title>
+                                    </circle>
+                                    @if($showLabel)
+                                        <text x="{{ round($pChartX($index), 1) }}" y="{{ $chartHeight - 7 }}" text-anchor="middle" class="fill-gray-400 dark:fill-gray-500 text-[10px] font-medium">{{ $point['label'] }}</text>
+                                    @endif
+                                @endforeach
+                            </svg>
+                        </div>
+                    @endforeach
                 </section>
 
                 <!-- 2. Recent Transactions Section -->
