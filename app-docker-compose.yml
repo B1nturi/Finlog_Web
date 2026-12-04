@@ -1,0 +1,86 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Finlog application stack — attaches to the shared infra network.
+# Requires infra/infra-docker-compose.yml to be running (mysql, redis, proxy).
+#
+#   cp .env.production.example .env.production && nano .env.production
+#   docker compose -f app-docker-compose.yml --env-file .env.production up -d --build
+#
+# Then in Nginx Proxy Manager add a Proxy Host:
+#   finlog.example.com  →  http://finlog-web:80   (+ request SSL certificate, Force SSL)
+# ─────────────────────────────────────────────────────────────────────────────
+name: finlog
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: 4000
+  DATABASE_URL: mysql://${FINLOG_DB_USER}:${FINLOG_DB_PASSWORD}@mysql:3306/${FINLOG_DB_NAME}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+  ACCESS_TOKEN_TTL_MIN: ${ACCESS_TOKEN_TTL_MIN:-15}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+  COOKIE_SECURE: "true"
+  COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+  CORS_ORIGINS: ${APP_URL:?set APP_URL}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+  STORAGE_DIR: /data/storage
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+  TRUST_PROXY: ${TRUST_PROXY:-2}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  # One-shot: apply pending Prisma migrations, then exit. The API waits for it.
+  migrate:
+    image: ${REGISTRY:-local}/finlog-api:${TAG:-latest}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["node", "/app/node_modules/prisma/build/index.js", "migrate", "deploy"]
+    environment:
+      <<: *api-env
+    restart: "no"
+    networks: [shared_app_network]
+
+  api:
+    image: ${REGISTRY:-local}/finlog-api:${TAG:-latest}
+    container_name: finlog-api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *api-env
+      SCHEDULER_ENABLED: "true" # keep true on exactly one replica
+    volumes:
+      - finlog_storage:/data/storage
+    expose: ["4000"]
+    networks: [shared_app_network]
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  web:
+    image: ${REGISTRY:-local}/finlog-web:${TAG:-latest}
+    container_name: finlog-web
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_UPSTREAM: finlog-api:4000
+    expose: ["80"]
+    networks: [shared_app_network]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  finlog_storage: # private receipt/attachment files — back this up!
+
+networks:
+  shared_app_network:
+    external: true
