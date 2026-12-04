@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -23,12 +23,23 @@ function StatusBadge({ c }: { c: Contact }) {
 export default function DebtsPage() {
   const [params, setParams] = useSearchParams();
   const contactId = Number(params.get("contact")) || null;
+  const loanId = Number(params.get("loan")) || null;
   const page = Number(params.get("page") ?? 1);
   const [filter, setFilter] = useState("");
   const [form, setForm] = useState<{ open: boolean; txn?: Transaction | null; defaults?: { kind?: TxnKind; contactId?: string; loanId?: string } }>({ open: false });
 
   const contacts = useContacts();
   const totals = useQuery({ queryKey: [...keys.loans, "totals"], queryFn: () => api.get<{ receivable: number; payable: number; net: number }>("/debts/totals") });
+  const allLoans = useQuery({
+    queryKey: [...keys.loans, "all"],
+    queryFn: () => api.get<Loan[]>("/debts/loans"),
+    enabled: !!loanId && !contactId,
+  });
+  useEffect(() => {
+    if (!loanId || contactId || !allLoans.data) return;
+    const match = allLoans.data.find((l) => l.id === loanId);
+    if (match?.contactId) setParams({ contact: String(match.contactId), loan: String(loanId) }, { replace: true });
+  }, [loanId, contactId, allLoans.data, setParams]);
   const loans = useQuery({
     queryKey: [...keys.loans, { contactId }],
     queryFn: () => api.get<Loan[]>("/debts/loans", { contactId }),
@@ -124,7 +135,7 @@ export default function DebtsPage() {
                     const pct = l.amount > 0 ? (l.settled / l.amount) * 100 : 0;
                     const settleKind: TxnKind = l.kind === "LEND" ? "COLLECT" : "REPAY";
                     return (
-                      <li key={l.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
+                      <li key={l.id} className={clsx("flex flex-wrap items-center gap-4 px-5 py-3", l.id === loanId && "bg-brand-50/50")}>
                         <div className="min-w-40 flex-1">
                           <p className="text-sm font-medium">
                             {l.kind === "LEND" ? "You lent" : "You borrowed"} <Money value={l.amount} /> · {prettyDate(l.txnDate)}

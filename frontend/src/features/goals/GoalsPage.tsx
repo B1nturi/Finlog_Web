@@ -134,7 +134,22 @@ export default function GoalsPage() {
         onClose={() => setContrib(null)}
         title={contrib?.withdraw ? `Withdraw from ${contrib.goal.name}` : `Add to ${contrib?.goal.name}`}
         size="sm"
-        footer={<><Button variant="secondary" onClick={() => setContrib(null)}>Cancel</Button><Button loading={contribute.isPending} disabled={!contrib?.amount} onClick={() => contrib && contribute.mutate({ id: contrib.goal.id, amount: contrib.withdraw ? `-${contrib.amount}` : contrib.amount })}>Save</Button></>}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setContrib(null)}>Cancel</Button>
+            <Button
+              loading={contribute.isPending}
+              disabled={!contrib?.amount.trim()}
+              onClick={() => {
+                if (!contrib) return;
+                const clean = contrib.amount.trim().replace(/^[+-]+/, "");
+                contribute.mutate({ id: contrib.goal.id, amount: contrib.withdraw ? `-${clean}` : clean });
+              }}
+            >
+              Save
+            </Button>
+          </>
+        }
       >
         <Field label="Amount"><Input autoFocus inputMode="decimal" value={contrib?.amount ?? ""} onChange={(e) => contrib && setContrib({ ...contrib, amount: e.target.value })} /></Field>
       </Modal>

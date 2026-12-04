@@ -11,6 +11,7 @@ export const REFRESH_COOKIE = "fl_rt";
 interface AccessPayload {
   sub: string;
   role: Role;
+  fid?: string;
 }
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
@@ -18,7 +19,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   if (!token) return next(unauthorized());
   try {
     const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ["HS256"] }) as unknown as AccessPayload;
-    req.user = { id: Number(payload.sub), role: payload.role };
+    req.user = { id: Number(payload.sub), role: payload.role, familyId: payload.fid };
     next();
   } catch (err) {
     next(err instanceof jwt.TokenExpiredError ? unauthorized("Session expired", "TOKEN_EXPIRED") : unauthorized());

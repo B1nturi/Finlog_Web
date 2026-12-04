@@ -7,7 +7,7 @@ type Db = Tx | typeof prisma;
 const requestInclude = {
   user: { select: { id: true, name: true, email: true } },
   fromPlan: { select: { id: true, name: true, slug: true } },
-  toPlan: { select: { id: true, name: true, slug: true, price: true, interval: true } },
+  toPlan: { select: { id: true, name: true, slug: true, price: true, currency: true, interval: true } },
   reviewedBy: { select: { id: true, name: true } },
 } as const;
 

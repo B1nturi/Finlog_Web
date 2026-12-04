@@ -23,7 +23,7 @@ const controller = {
   },
   async changePassword(req: Request, res: Response) {
     const { currentPassword, newPassword } = passwordInput.parse(req.body);
-    const family = await authService.currentFamily(req.cookies?.[REFRESH_COOKIE]);
+    const family = req.user?.familyId ?? (await authService.currentFamily(req.cookies?.[REFRESH_COOKIE]));
     await profileService.changePassword(actorOf(req), currentPassword, newPassword, family);
     res.status(204).end();
   },

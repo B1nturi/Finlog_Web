@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseDate } from "./dates.ts";
+import { parseDate, parseMonth } from "./dates.ts";
 
 /** "YYYY-MM-DD" → Date (UTC midnight). */
 export const zDate = z
@@ -15,7 +15,18 @@ export const zDate = z
     }
   });
 
-export const zMonth = z.string().regex(/^\d{4}-\d{2}$/, "Use the format YYYY-MM");
+export const zMonth = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}$/, "Use the format YYYY-MM")
+  .refine((v) => {
+    try {
+      parseMonth(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Invalid calendar month");
 
 /** Positive money amount with at most 4 decimals, kept as a string for Decimal. */
 export const zAmount = z

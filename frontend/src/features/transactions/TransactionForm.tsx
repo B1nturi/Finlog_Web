@@ -281,7 +281,11 @@ export function TransactionForm({
             <div className="space-y-2">
               {detail.data?.attachments.map((a) => (
                 <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                  <button type="button" className="truncate text-brand-600 hover:underline" onClick={() => api.download(`/attachments/${a.id}`, undefined, a.originalName)}>
+                  <button
+                    type="button"
+                    className="truncate text-brand-600 hover:underline"
+                    onClick={() => api.download(`/attachments/${a.id}`, undefined, a.originalName).catch((err) => toast.error(errorMessage(err)))}
+                  >
                     <Paperclip className="mr-1 inline size-3.5" /> {a.originalName}
                   </button>
                   <span className="flex items-center gap-2 text-xs text-slate-500">

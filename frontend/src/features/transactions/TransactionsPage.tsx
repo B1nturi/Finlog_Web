@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download, Plus, Receipt, Search, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 import { keys, LEDGER_KEYS, useAccounts, useAction, useCategories, useTags } from "@/lib/hooks";
 import type { Paged, Transaction, TxnSummary } from "@/lib/types";
 import { KIND_LABEL } from "@/lib/format";
@@ -58,7 +59,11 @@ export default function TransactionsPage() {
         subtitle="Income, expenses and transfers between your accounts"
         actions={
           <>
-            <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => api.download("/io/export", { scope: "standard", ...filters }, "transactions.xlsx")}>
+            <Button
+              variant="secondary"
+              icon={<Download className="size-4" />}
+              onClick={() => api.download("/io/export", { scope: "standard", ...filters }, "transactions.xlsx").catch((err) => toast.error(errorMessage(err)))}
+            >
               Export
             </Button>
             <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>New transaction</Button>

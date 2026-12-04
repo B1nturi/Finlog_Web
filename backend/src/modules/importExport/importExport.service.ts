@@ -6,7 +6,9 @@ import type { Actor } from "../../lib/context.ts";
 import { formatDate, parseDate } from "../../lib/dates.ts";
 import { toNum } from "../../lib/money.ts";
 import { AuditAction, TxnKind } from "../../generated/prisma/enums.ts";
+import { logger } from "../../lib/logger.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
+import { budgetsService } from "../budgets/budgets.service.ts";
 import { categoryPaths } from "../categories/categories.service.ts";
 import { loadRefs, normalizeTxn, type NormalizedTxn } from "../transactions/transactions.rules.ts";
 import { transactionsRepository } from "../transactions/transactions.repository.ts";
@@ -30,8 +32,20 @@ type Col = (typeof COLUMNS)[number]["key"];
 const MAX_ROWS = 5000;
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
 
-/** Accepts new enum names and the legacy Laravel names ("Income", "Debt" …). */
-const KIND_ALIASES: Record<string, TxnKind> = Object.fromEntries(Object.values(TxnKind).map((k) => [k.toLowerCase(), k]));
+/** Accepts new enum names and legacy/common aliases ("Income", "Debt", "Loan", "Repayment" …). */
+const KIND_ALIASES: Record<string, TxnKind> = {
+  ...Object.fromEntries(Object.values(TxnKind).map((k) => [k.toLowerCase(), k])),
+  debt: TxnKind.BORROW,
+  borrowed: TxnKind.BORROW,
+  loan: TxnKind.LEND,
+  lent: TxnKind.LEND,
+  repayment: TxnKind.REPAY,
+  repaid: TxnKind.REPAY,
+  collection: TxnKind.COLLECT,
+  collected: TxnKind.COLLECT,
+};
+
+const stripHint = (v: string) => v.replace(/\s*\((income|expense)\)\s*$/i, "").trim();
 
 function cellValue(v: ExcelJS.CellValue): string {
   if (v == null) return "";
@@ -106,7 +120,7 @@ async function validateRows(userId: number, buffer: Buffer) {
   const tagsByName = new Map([...refs.tags.values()].map((t) => [norm(t.name), t]));
   const liveCats = [...refs.categories.values()].filter((c) => !c.archivedAt);
   const paths = categoryPaths(liveCats);
-  const catByPath = new Map(liveCats.map((c) => [norm(paths.get(c.id)!.replace(/\s*›\s*/g, ">")), c]));
+  const catByPath = new Map(liveCats.map((c) => [`${c.kind}:${norm(paths.get(c.id)!.replace(/\s*›\s*/g, ">"))}`, c]));
   const catsByLeaf = new Map<string, typeof liveCats>();
   for (const c of liveCats) catsByLeaf.set(norm(c.name), [...(catsByLeaf.get(norm(c.name)) ?? []), c]);
 
@@ -117,8 +131,15 @@ async function validateRows(userId: number, buffer: Buffer) {
     const err = (message: string, field?: string) => errors.push({ row, field, message });
     const kind = KIND_ALIASES[norm(values.type)];
     if (!kind) { err(`Unknown type "${values.type}"`, "type"); continue; }
-    const date = toIsoDate(values.date);
-    if (!date) { err(`Invalid date "${values.date}" (use YYYY-MM-DD)`, "date"); continue; }
+    const isoDate = toIsoDate(values.date);
+    let txnDate: Date;
+    try {
+      if (!isoDate) throw new Error("bad date");
+      txnDate = parseDate(isoDate);
+    } catch {
+      err(`Invalid date "${values.date}" (use YYYY-MM-DD)`, "date");
+      continue;
+    }
     const account = accounts.get(norm(values.account));
     if (!account) { err(`Account "${values.account}" not found`, "account"); continue; }
     const toAccount = values.to_account ? accounts.get(norm(values.to_account)) : undefined;
@@ -129,8 +150,8 @@ async function validateRows(userId: number, buffer: Buffer) {
     let categoryId: number | null = null;
     if (values.category && (kind === TxnKind.INCOME || kind === TxnKind.EXPENSE)) {
       const wantedKind = kind === TxnKind.INCOME ? "INCOME" : "EXPENSE";
-      const path = norm(values.category.replace(/\s*[›>]\s*/g, ">"));
-      let cat = catByPath.get(path);
+      const path = norm(stripHint(values.category).replace(/\s*[›>]\s*/g, ">"));
+      let cat = catByPath.get(`${wantedKind}:${path}`);
       if (!cat) {
         const leaf = (catsByLeaf.get(norm(path.split(">").pop())) ?? []).filter((c) => c.kind === wantedKind);
         if (leaf.length > 1) { err(`Category "${values.category}" is ambiguous — use the full path, e.g. "Parent > Child"`, "category"); continue; }
@@ -140,20 +161,30 @@ async function validateRows(userId: number, buffer: Buffer) {
       categoryId = cat.id;
     }
 
-    const tagNames = values.tags ? values.tags.split(/[,;]/).map((t) => t.trim().replace(/^#/, "")).filter(Boolean) : [];
+    const tagNames = values.tags ? values.tags.split(/[,;]/).map((t) => t.trim().replace(/^#+/, "").trim()).filter(Boolean) : [];
     const tagIds = tagNames.map((n) => tagsByName.get(norm(n))?.id).filter((x): x is number => !!x);
     const newTags = tagNames.filter((n) => !tagsByName.has(norm(n)));
 
     const amount = values.amount.replace(/,/g, "");
     if (!/^\d{1,15}(\.\d{1,4})?$/.test(amount) || Number(amount) <= 0) { err(`Invalid amount "${values.amount}"`, "amount"); continue; }
-    const due = values.due_date ? toIsoDate(values.due_date) : null;
+    let dueDate: Date | null = null;
+    if (values.due_date) {
+      const isoDue = toIsoDate(values.due_date);
+      try {
+        if (!isoDue) throw new Error("bad due date");
+        dueDate = parseDate(isoDue);
+      } catch {
+        err(`Invalid due date "${values.due_date}" (use YYYY-MM-DD)`, "due_date");
+        continue;
+      }
+    }
 
     try {
       const txn = await normalizeTxn(
         {
-          kind, amount, txnDate: parseDate(date), accountId: account.id, toAccountId: toAccount?.id ?? null,
+          kind, amount, txnDate, accountId: account.id, toAccountId: toAccount?.id ?? null,
           categoryId, contactId: contact?.id ?? null, notes: values.notes || null,
-          dueDate: due ? parseDate(due) : null, loanId: null, tagIds,
+          dueDate, loanId: null, tagIds,
         },
         refs,
       );
@@ -268,6 +299,12 @@ export const importExportService = {
       { timeout: 120_000, maxWait: 10_000 },
     );
     await audit(actor, AuditAction.CREATE, "Import", null, { after: { imported: created } });
+    await budgetsService
+      .checkAlerts(
+        actor.userId,
+        valid.map((v) => ({ categoryId: v.txn.data.categoryId ?? null, txnDate: v.txn.data.txnDate as Date, kind: v.txn.data.kind })),
+      )
+      .catch((err) => logger.warn({ err }, "budget alert check failed"));
     return { imported: created };
   },
 };

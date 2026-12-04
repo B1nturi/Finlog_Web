@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma.ts";
 import { invalid } from "../../lib/errors.ts";
-import { dec, isDebtKind, type Money } from "../../lib/money.ts";
+import { ZERO, dec, isDebtKind, type Money } from "../../lib/money.ts";
 import { CategoryKind, TxnKind } from "../../generated/prisma/enums.ts";
 import type { Account, Category, Contact, Prisma, Tag } from "../../generated/prisma/client.ts";
 import { debtsService } from "../debts/debts.service.ts";
@@ -39,6 +39,8 @@ interface Ctx {
   prefix?: string;
   /** When editing, the existing row (archived refs it already uses stay allowed). */
   existing?: { id: number; accountId: number; toAccountId: number | null; categoryId: number | null; contactId: number | null; kind: TxnKind };
+  /** Tracks settlements accumulated earlier in the same bulk request. */
+  loanSettled?: Map<number, Money>;
 }
 
 const CATEGORY_FOR: Partial<Record<TxnKind, CategoryKind>> = {
@@ -106,10 +108,13 @@ export async function normalizeTxn(input: TxnInput, refs: Refs, ctx: Ctx = {}): 
     if (!loan || loan.userId !== refs.accounts.get(input.accountId)!.userId) throw invalid(`${p}loanId`, "Loan not found");
     if (loan.kind !== needed) throw invalid(`${p}loanId`, `A ${kind.toLowerCase()} must settle a ${needed.toLowerCase()} record`);
     if (loan.contactId !== contactId) throw invalid(`${p}loanId`, "The loan belongs to a different contact");
-    const outstanding: Money = await debtsService.outstandingOf(loan.id, ex?.id);
+    const batchSettled = ctx.loanSettled?.get(loan.id) ?? ZERO;
+    const rawOutstanding = (await debtsService.outstandingOf(loan.id, ex?.id)).sub(batchSettled);
+    const outstanding: Money = rawOutstanding.gt(ZERO) ? rawOutstanding : ZERO;
     if (dec(input.amount).gt(outstanding)) {
       throw invalid(`${p}amount`, `Only ${outstanding.toFixed(2)} is outstanding on that loan`);
     }
+    ctx.loanSettled?.set(loan.id, batchSettled.add(dec(input.amount)));
     loanId = loan.id;
   }
 

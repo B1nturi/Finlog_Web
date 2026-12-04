@@ -36,8 +36,8 @@ export const txnFilterSchema = z.object({
   from: zDate.optional(),
   to: zDate.optional(),
   search: z.string().trim().max(100).optional(),
-  minAmount: z.coerce.number().nonnegative().optional(),
-  maxAmount: z.coerce.number().nonnegative().optional(),
+  minAmount: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().nonnegative().optional()),
+  maxAmount: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().nonnegative().optional()),
 });
 export type TxnFilter = z.infer<typeof txnFilterSchema>;
 

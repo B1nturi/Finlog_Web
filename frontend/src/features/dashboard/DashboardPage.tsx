@@ -55,7 +55,7 @@ export default function DashboardPage() {
 
   const analyticsRows = analytics.data?.months.map((m, i) => ({
     label: m,
-    ...Object.fromEntries(analytics.data!.series.slice(0, 6).map((s) => [s.name, s.values[i]])),
+    ...Object.fromEntries(analytics.data!.series.slice(0, 6).map((s) => [`cat_${s.id}`, s.values[i]])),
   }));
 
   return (
@@ -235,7 +235,7 @@ export default function DashboardPage() {
                   <Tooltip formatter={(v) => money(Number(v), currency)} />
                   <Legend iconType="circle" />
                   {analytics.data?.series.slice(0, 6).map((s, i) => (
-                    <Bar key={s.id} dataKey={s.name} stackId="a" fill={s.color ?? COLORS[i % COLORS.length]} />
+                    <Bar key={s.id} dataKey={`cat_${s.id}`} name={s.name} stackId="a" fill={s.color ?? COLORS[i % COLORS.length]} />
                   ))}
                 </BarChart>
               </ResponsiveContainer>

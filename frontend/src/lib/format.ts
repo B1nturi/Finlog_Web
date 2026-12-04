@@ -23,8 +23,11 @@ export const prettyDate = (iso: string | null | undefined) => (iso ? DATE_FMT.fo
 const DATETIME_FMT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 export const prettyDateTime = (iso: string | null | undefined) => (iso ? DATETIME_FMT.format(new Date(iso)) : "—");
 
-export const today = () => new Date().toISOString().slice(0, 10);
-export const currentMonth = () => new Date().toISOString().slice(0, 7);
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export const currentMonth = () => today().slice(0, 7);
 
 export function timeAgo(iso: string) {
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);

@@ -44,7 +44,7 @@ export default function AdminRequestsPage() {
                   <div className="min-w-56 flex-1">
                     <p className="font-medium">{r.user.name} <span className="text-sm font-normal text-slate-500">{r.user.email}</span></p>
                     <p className="text-sm text-slate-600">
-                      {r.fromPlan?.name ?? "—"} → <strong>{r.toPlan.name}</strong> ({money(r.toPlan.price, "USD")}/{r.toPlan.interval === "YEAR" ? "yr" : "mo"}) · {prettyDateTime(r.createdAt)}
+                      {r.fromPlan?.name ?? "—"} → <strong>{r.toPlan.name}</strong> ({money(r.toPlan.price, r.toPlan.currency)}/{r.toPlan.interval === "YEAR" ? "yr" : "mo"}) · {prettyDateTime(r.createdAt)}
                     </p>
                     {r.userNote && <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-xs text-slate-600">“{r.userNote}”</p>}
                     {r.adminNote && <p className="mt-1 text-xs text-slate-500">Admin: {r.adminNote}{r.reviewedBy && ` — ${r.reviewedBy.name}`}</p>}

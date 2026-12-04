@@ -6,13 +6,16 @@ const limit = z.preprocess((v) => (v === "" || v === undefined ? null : v), z.co
 
 export const planInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  slug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9-]+$/, "Slug may only contain lowercase letters, numbers and dashes")
-    .max(80)
-    .optional(),
+  slug: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]+$/, "Slug may only contain lowercase letters, numbers and dashes")
+      .max(80)
+      .optional(),
+  ),
   price: zMoneyNonNegative,
   currency: z.string().trim().length(3).toUpperCase().default("USD"),
   interval: z.enum(BillingInterval).default(BillingInterval.MONTH),

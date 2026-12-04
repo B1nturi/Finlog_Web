@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "vite --configLoader native",
+    "build": "tsc --noEmit && vite build --configLoader native",
+    "preview": "vite preview --configLoader native",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
@@ -24,7 +24,6 @@
     "react-router": "^7.18.7",
     "@tanstack/react-query": "^5.108.4",
     "react-hook-form": "^7.92.0",
-    "@hookform/resolvers": "^7.0.9",
     "zod": "^4.6.7",
     "recharts": "^3.11.3",
     "lucide-react": "^1.84.0",

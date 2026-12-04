@@ -97,7 +97,17 @@ export default function ImportExportPage() {
           </div>
         </Card>
 
-        <Card title="Import" action={<button className="text-xs font-medium text-brand-600" onClick={() => api.download("/io/template", undefined, "finlog-import-template.xlsx")}>Download template</button>}>
+        <Card
+          title="Import"
+          action={
+            <button
+              className="text-xs font-medium text-brand-600"
+              onClick={() => api.download("/io/template", undefined, "finlog-import-template.xlsx").catch((err) => toast.error(errorMessage(err)))}
+            >
+              Download template
+            </button>
+          }
+        >
           <div className="space-y-4 p-5">
             <p className="text-sm text-slate-600">
               Columns: <code className="text-xs">date, type, account, to_account, category, contact, amount, notes, tags, due_date</code>. Names must match your existing accounts,

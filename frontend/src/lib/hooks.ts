@@ -1,8 +1,23 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
+import type { FieldValues, Path, Resolver, UseFormSetError } from "react-hook-form";
+import type { z } from "zod";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "./api";
 import type { Account, Category, Contact, Tag } from "./types";
+
+/** Lightweight Zod v4 resolver for react-hook-form. */
+export function zodResolver<T extends FieldValues>(schema: z.ZodType<T>): Resolver<T> {
+  return async (values) => {
+    const parsed = schema.safeParse(values);
+    if (parsed.success) return { values: parsed.data, errors: {} };
+    const errors: Record<string, { type: string; message: string }> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      if (key && !errors[key]) errors[key] = { type: issue.code, message: issue.message };
+    }
+    return { values: {} as Record<string, never>, errors: errors as never };
+  };
+}
 
 /** Shared reference data used by many forms — cached and invalidated centrally. */
 export const keys = {

@@ -107,6 +107,11 @@ export const recurringService = {
     const scheduleChanged =
       +before.startDate !== +input.startDate || before.frequency !== input.frequency || before.interval !== input.interval;
     const resumeFrom = before.lastRunAt ? addDays(todayUtc(), 1) : todayUtc();
+    let nextRunDate =
+      scheduleChanged || (input.isActive && (!before.isActive || !before.nextRunDate))
+        ? computeNextRun(input, resumeFrom)
+        : before.nextRunDate;
+    if (nextRunDate && input.endDate && nextRunDate > input.endDate) nextRunDate = null;
     const rule = await prisma.recurringRule.update({
       where: { id },
       data: {
@@ -122,7 +127,7 @@ export const recurringService = {
         startDate: input.startDate,
         endDate: input.endDate ?? null,
         isActive: input.isActive,
-        nextRunDate: scheduleChanged || (input.isActive && !before.isActive) ? computeNextRun(input, resumeFrom) : before.nextRunDate,
+        nextRunDate,
       },
       include,
     });

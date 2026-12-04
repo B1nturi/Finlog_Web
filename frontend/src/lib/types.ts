@@ -254,7 +254,7 @@ export interface PlanRequest {
   reviewedAt: string | null;
   user: { id: number; name: string; email: string };
   fromPlan: { id: number; name: string } | null;
-  toPlan: { id: number; name: string; price: number; interval: BillingInterval };
+  toPlan: { id: number; name: string; price: number; currency: string; interval: BillingInterval };
   reviewedBy: { id: number; name: string } | null;
 }
 

@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma.ts";
-import { conflict, notFound } from "../../lib/errors.ts";
+import { conflict, invalid, notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
 import { AuditAction } from "../../generated/prisma/enums.ts";
@@ -20,6 +20,7 @@ export const plansService = {
 
   async create(actor: Actor, input: PlanInput) {
     const slug = input.slug || slugify(input.name);
+    if (!slug) throw invalid("slug", "Enter a URL slug using lowercase letters, numbers and dashes");
     if (await repo.slugTaken(slug)) throw conflict(`Slug "${slug}" is already used`);
     const plan = await prisma.$transaction(async (tx) => {
       if (input.isDefault) await repo.clearDefault(tx);
@@ -33,6 +34,7 @@ export const plansService = {
     const before = await repo.findById(id);
     if (!before) throw notFound("Plan");
     const slug = input.slug || slugify(input.name);
+    if (!slug) throw invalid("slug", "Enter a URL slug using lowercase letters, numbers and dashes");
     if (await repo.slugTaken(slug, id)) throw conflict(`Slug "${slug}" is already used`);
     const plan = await prisma.$transaction(async (tx) => {
       if (input.isDefault) await repo.clearDefault(tx, id);

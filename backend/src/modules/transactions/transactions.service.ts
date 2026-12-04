@@ -81,9 +81,10 @@ export const transactionsService = {
   async create(actor: Actor, inputs: TxnInput[]) {
     await entitlements.assertCanCreate(actor.userId, "transactions", inputs.length);
     const refs = await loadRefs(actor.userId);
+    const loanSettled = new Map<number, Money>();
     const normalized: NormalizedTxn[] = [];
     for (const [i, input] of inputs.entries()) {
-      normalized.push(await normalizeTxn(input, refs, { prefix: inputs.length > 1 ? `transactions.${i}.` : "" }));
+      normalized.push(await normalizeTxn(input, refs, { prefix: inputs.length > 1 ? `transactions.${i}.` : "", loanSettled }));
     }
     const created = await prisma.$transaction(async (tx) => {
       const out = [];

@@ -36,6 +36,7 @@ function PlanForm({ open, onClose, plan }: { open: boolean; onClose: () => void;
   const submit = form.handleSubmit(async (v) => {
     const body = {
       ...v,
+      slug: v.slug.trim() || undefined,
       sortOrder: Number(v.sortOrder),
       features: v.features.split("\n").map((s) => s.trim()).filter(Boolean),
       ...Object.fromEntries(LIMITS.map(([k]) => [k, v[k] === "" ? null : Number(v[k])])),

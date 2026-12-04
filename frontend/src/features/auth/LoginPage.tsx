@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
-import { applyServerErrors } from "@/lib/hooks";
+import { applyServerErrors, zodResolver } from "@/lib/hooks";
 import { GuestOnly, ME_KEY } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/ui";
 import { Field, Input } from "@/components/ui/form";

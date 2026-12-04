@@ -7,10 +7,8 @@ import { tagsService } from "./tags.service.ts";
 const tagInput = z.object({
   name: z
     .string()
-    .trim()
-    .min(1, "Name is required")
-    .max(60)
-    .transform((s) => s.replace(/^#/, "")),
+    .transform((s) => s.trim().replace(/^#+/, "").trim())
+    .pipe(z.string().min(1, "Name is required").max(60)),
   color: zColor,
 });
 

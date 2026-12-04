@@ -122,7 +122,7 @@ export const debtsService = {
     const soon = addDays(today, 3);
     const candidates = await prisma.transaction.findMany({
       where: { kind: { in: [TxnKind.BORROW, TxnKind.LEND] }, dueDate: { not: null, lte: soon } },
-      select: { id: true, userId: true, kind: true, amount: true, dueDate: true, contact: { select: { name: true } } },
+      select: { id: true, userId: true, kind: true, amount: true, dueDate: true, contactId: true, contact: { select: { name: true } } },
       take: 2000,
     });
     if (candidates.length === 0) return 0;
@@ -142,7 +142,7 @@ export const debtsService = {
       const created = await notificationsService.notify(loan.userId, {
         type: overdue ? NotificationType.LOAN_OVERDUE : NotificationType.LOAN_DUE_SOON,
         title: overdue ? `Overdue: ${what}` : `Due ${formatDate(loan.dueDate!)}: ${what}`,
-        link: `/debts?loan=${loan.id}`,
+        link: loan.contactId ? `/debts?contact=${loan.contactId}&loan=${loan.id}` : `/debts?loan=${loan.id}`,
         dedupeKey: `loan:${loan.id}:${overdue ? "overdue" : "due"}`,
       });
       if (created) sent++;

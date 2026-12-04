@@ -1,4 +1,4 @@
-import { rateLimit, type Options } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type Options } from "express-rate-limit";
 import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { getRedis } from "../lib/redis.ts";
 
@@ -28,7 +28,7 @@ export const loginLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   store: store("login"),
-  keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? "").toLowerCase()}`,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? "127.0.0.1")}:${String(req.body?.email ?? "").toLowerCase()}`,
   skipSuccessfulRequests: true,
   message: json("Too many login attempts. Try again in 15 minutes."),
 });

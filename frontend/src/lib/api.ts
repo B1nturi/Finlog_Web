@@ -52,6 +52,8 @@ function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+const NO_REFRESH_PATHS = new Set(["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]);
+
 async function raw(method: string, path: string, opts: Options = {}, retried = false): Promise<Response> {
   const headers: Record<string, string> = { "X-Requested-With": "finlog", Accept: "application/json" };
   let body: BodyInit | undefined;
@@ -62,7 +64,7 @@ async function raw(method: string, path: string, opts: Options = {}, retried = f
   }
   const res = await fetch(`${BASE}${path}${qs(opts.query)}`, { method, headers, body, credentials: "include", signal: opts.signal });
 
-  if (res.status === 401 && !retried && !path.startsWith("/auth/")) {
+  if (res.status === 401 && !retried && !NO_REFRESH_PATHS.has(path)) {
     if (await refreshSession()) return raw(method, path, opts, true);
     window.dispatchEvent(new Event("finlog:logged-out"));
   }

@@ -31,8 +31,8 @@ export interface IssuedTokens {
   familyId: string;
 }
 
-function signAccess(userId: number, role: Role) {
-  return jwt.sign({ role }, env.JWT_ACCESS_SECRET, {
+function signAccess(userId: number, role: Role, familyId: string) {
+  return jwt.sign({ role, fid: familyId }, env.JWT_ACCESS_SECRET, {
     algorithm: "HS256",
     subject: String(userId),
     expiresIn: env.ACCESS_TOKEN_TTL_MIN * 60,
@@ -55,7 +55,7 @@ async function issueTokens(
     userAgent: client.userAgent,
     ip: client.ip,
   });
-  return { accessToken: signAccess(userId, role), refreshToken, refreshExpiresAt, familyId };
+  return { accessToken: signAccess(userId, role, familyId), refreshToken, refreshExpiresAt, familyId };
 }
 
 export const authService = {

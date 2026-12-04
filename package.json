@@ -15,6 +15,7 @@
     "db:seed": "npm run db:seed -w backend"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "concurrently": "^9.2.1"
   },
   "engines": {
