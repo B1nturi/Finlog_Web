@@ -1,0 +1,548 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Finlog — redesigned schema (Prisma ORM v7, MySQL 8 / MariaDB 10.6+)
+//
+// Conventions
+//  • Integer PKs (INT UNSIGNED) so legacy Laravel ids can be preserved 1:1.
+//  • Money is DECIMAL(19,4); always positive — direction comes from `kind`.
+//  • "Live-row uniqueness" for archivable rows: `liveKey` is 1 while the row is
+//    live and NULL once archived. UNIQUE(userId, name, liveKey) therefore only
+//    applies to live rows (NULLs never collide) — works on MySQL and MariaDB.
+//  • Columns are snake_case in the DB (@map), camelCase in TypeScript.
+//  • Business CHECK constraints live in the migration SQL (Prisma can't model them).
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  CASH
+  BANK
+  CARD
+  MOBILE_WALLET
+  SAVINGS
+  INVESTMENT
+  OTHER
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+enum ContactKind {
+  PERSON
+  BANK
+  BUSINESS
+}
+
+/// INCOME/EXPENSE/TRANSFER = standard ledger; BORROW/LEND/REPAY/COLLECT = debts & loans.
+enum TxnKind {
+  INCOME
+  EXPENSE
+  TRANSFER
+  BORROW
+  LEND
+  REPAY
+  COLLECT
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED // benefits continue until periodEnd
+  EXPIRED
+}
+
+enum PlanRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum NotificationType {
+  PLAN_REQUEST_APPROVED
+  PLAN_REQUEST_REJECTED
+  SUBSCRIPTION_EXPIRING
+  SUBSCRIPTION_EXPIRED
+  BUDGET_THRESHOLD
+  BUDGET_EXCEEDED
+  LOAN_DUE_SOON
+  LOAN_OVERDUE
+  RECURRING_POSTED
+  GOAL_REACHED
+  SYSTEM
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  ARCHIVE
+  LOGIN
+  ADMIN_ACTION
+}
+
+// ── Identity & auth ──────────────────────────────────────────────────────────
+
+model User {
+  id              Int       @id @default(autoincrement()) @db.UnsignedInt
+  name            String    @db.VarChar(120)
+  email           String    @unique @db.VarChar(191)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  role            Role      @default(USER)
+  baseCurrency    String    @default("BDT") @map("base_currency") @db.Char(3)
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  accounts         Account[]
+  categories       Category[]
+  contacts         Contact[]
+  transactions     Transaction[]
+  tags             Tag[]
+  attachments      Attachment[]
+  budgets          Budget[]
+  savingsGoals     SavingsGoal[]
+  recurringRules   RecurringRule[]
+  subscriptions    Subscription[]
+  planRequests     PlanChangeRequest[] @relation("RequestedBy")
+  reviewedRequests PlanChangeRequest[] @relation("ReviewedBy")
+  refreshTokens    RefreshToken[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         Int       @id @default(autoincrement()) @db.UnsignedInt
+  userId     Int       @map("user_id") @db.UnsignedInt
+  /// SHA-256 of the opaque token — the raw token only ever lives in the cookie.
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  /// All tokens descending from one login share a family; reuse of a rotated
+  /// token revokes the entire family (token-theft detection).
+  familyId   String    @map("family_id") @db.Char(36)
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  replacedAt DateTime? @map("replaced_at")
+  userAgent  String?   @map("user_agent") @db.VarChar(255)
+  ip         String?   @db.VarChar(45)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ── Ledger setup ─────────────────────────────────────────────────────────────
+
+model Account {
+  id               Int         @id @default(autoincrement()) @db.UnsignedInt
+  userId           Int         @map("user_id") @db.UnsignedInt
+  name             String      @db.VarChar(120)
+  type             AccountType @default(BANK)
+  currency         String      @default("BDT") @db.Char(3)
+  color            String?     @db.VarChar(7)
+  icon             String?     @db.VarChar(40)
+  excludeFromTotal Boolean     @default(false) @map("exclude_from_total")
+  sortOrder        Int         @default(0) @map("sort_order")
+  archivedAt       DateTime?   @map("archived_at")
+  liveKey          Int?        @default(1) @map("live_key") @db.TinyInt
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]   @relation("FromAccount")
+  incomingTransfers Transaction[]   @relation("ToAccount")
+  recurringFrom     RecurringRule[] @relation("RecurringFrom")
+  recurringTo       RecurringRule[] @relation("RecurringTo")
+  savingsGoals      SavingsGoal[]
+
+  @@unique([userId, name, liveKey], map: "accounts_user_name_live_uq")
+  @@index([userId, archivedAt])
+  @@map("accounts")
+}
+
+model Category {
+  id         Int          @id @default(autoincrement()) @db.UnsignedInt
+  userId     Int          @map("user_id") @db.UnsignedInt
+  parentId   Int?         @map("parent_id") @db.UnsignedInt
+  name       String       @db.VarChar(120)
+  kind       CategoryKind
+  /// Group categories may have children and cannot be posted to directly.
+  isGroup    Boolean      @default(false) @map("is_group")
+  icon       String?      @db.VarChar(40)
+  color      String?      @db.VarChar(7)
+  archivedAt DateTime?    @map("archived_at")
+  liveKey    Int?         @default(1) @map("live_key") @db.TinyInt
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent         Category?       @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Category[]      @relation("CategoryTree")
+  transactions   Transaction[]
+  budgets        Budget[]
+  recurringRules RecurringRule[]
+
+  @@unique([userId, kind, name, liveKey], map: "categories_user_kind_name_live_uq")
+  @@index([userId, kind])
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Contact {
+  id         Int         @id @default(autoincrement()) @db.UnsignedInt
+  userId     Int         @map("user_id") @db.UnsignedInt
+  name       String      @db.VarChar(120)
+  kind       ContactKind @default(PERSON)
+  phone      String?     @db.VarChar(40)
+  email      String?     @db.VarChar(191)
+  notes      String?     @db.Text
+  archivedAt DateTime?   @map("archived_at")
+  liveKey    Int?        @default(1) @map("live_key") @db.TinyInt
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([userId, name, liveKey], map: "contacts_user_name_live_uq")
+  @@map("contacts")
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int      @map("user_id") @db.UnsignedInt
+  name      String   @db.VarChar(60)
+  color     String?  @db.VarChar(7)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+// ── Transactions ─────────────────────────────────────────────────────────────
+
+model Transaction {
+  id              Int       @id @default(autoincrement()) @db.UnsignedInt
+  userId          Int       @map("user_id") @db.UnsignedInt
+  kind            TxnKind
+  amount          Decimal   @db.Decimal(19, 4)
+  txnDate         DateTime  @map("txn_date") @db.Date
+  accountId       Int       @map("account_id") @db.UnsignedInt
+  toAccountId     Int?      @map("to_account_id") @db.UnsignedInt
+  categoryId      Int?      @map("category_id") @db.UnsignedInt
+  contactId       Int?      @map("contact_id") @db.UnsignedInt
+  notes           String?   @db.Text
+  /// BORROW / LEND only: when the money is expected back.
+  dueDate         DateTime? @map("due_date") @db.Date
+  /// REPAY / COLLECT only: the BORROW / LEND record this payment settles.
+  loanId          Int?      @map("loan_id") @db.UnsignedInt
+  /// Set when posted by a recurring rule; (rule, occurrence) is unique so the
+  /// scheduler is idempotent even with several app instances.
+  recurringRuleId Int?      @map("recurring_rule_id") @db.UnsignedInt
+  occurrenceDate  DateTime? @map("occurrence_date") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account          @relation("FromAccount", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toAccount     Account?         @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category      Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  contact       Contact?         @relation(fields: [contactId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  loan          Transaction?     @relation("LoanSettlements", fields: [loanId], references: [id], onDelete: SetNull)
+  settlements   Transaction[]    @relation("LoanSettlements")
+  recurringRule RecurringRule?   @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  tags          TransactionTag[]
+  attachments   Attachment[]
+
+  @@unique([recurringRuleId, occurrenceDate], map: "transactions_rule_occurrence_uq")
+  @@index([userId, txnDate])
+  @@index([userId, kind, txnDate])
+  @@index([accountId, kind])
+  @@index([toAccountId])
+  @@index([categoryId])
+  @@index([contactId, kind])
+  @@index([loanId])
+  @@index([userId, createdAt])
+  @@map("transactions")
+}
+
+model TransactionTag {
+  transactionId Int @map("transaction_id") @db.UnsignedInt
+  tagId         Int @map("tag_id") @db.UnsignedInt
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@index([tagId])
+  @@map("transaction_tags")
+}
+
+model Attachment {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId        Int      @map("user_id") @db.UnsignedInt
+  transactionId Int      @map("transaction_id") @db.UnsignedInt
+  /// Path inside the private storage volume — never exposed publicly.
+  storageKey    String   @unique @map("storage_key") @db.VarChar(255)
+  originalName  String   @map("original_name") @db.VarChar(255)
+  mimeType      String   @map("mime_type") @db.VarChar(100)
+  sizeBytes     Int      @map("size_bytes") @db.UnsignedInt
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+  @@index([userId])
+  @@map("attachments")
+}
+
+// ── Planning: budgets, goals, recurring ──────────────────────────────────────
+
+model Budget {
+  id             Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId         Int      @map("user_id") @db.UnsignedInt
+  /// An EXPENSE category; a group category's budget covers all its children.
+  categoryId     Int      @map("category_id") @db.UnsignedInt
+  /// Monthly limit.
+  amount         Decimal  @db.Decimal(19, 4)
+  /// Percentage of the limit at which a warning notification is sent.
+  alertThreshold Int      @default(80) @map("alert_threshold") @db.UnsignedTinyInt
+  rollover       Boolean  @default(false)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@map("budgets")
+}
+
+model SavingsGoal {
+  id           Int       @id @default(autoincrement()) @db.UnsignedInt
+  userId       Int       @map("user_id") @db.UnsignedInt
+  name         String    @db.VarChar(120)
+  targetAmount Decimal   @map("target_amount") @db.Decimal(19, 4)
+  /// If linked, progress = that account's balance; otherwise `savedAmount`.
+  accountId    Int?      @map("account_id") @db.UnsignedInt
+  savedAmount  Decimal   @default(0) @map("saved_amount") @db.Decimal(19, 4)
+  targetDate   DateTime? @map("target_date") @db.Date
+  color        String?   @db.VarChar(7)
+  icon         String?   @db.VarChar(40)
+  achievedAt   DateTime? @map("achieved_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("savings_goals")
+}
+
+model RecurringRule {
+  id          Int                 @id @default(autoincrement()) @db.UnsignedInt
+  userId      Int                 @map("user_id") @db.UnsignedInt
+  name        String              @db.VarChar(120)
+  /// INCOME / EXPENSE / TRANSFER only.
+  kind        TxnKind
+  amount      Decimal             @db.Decimal(19, 4)
+  accountId   Int                 @map("account_id") @db.UnsignedInt
+  toAccountId Int?                @map("to_account_id") @db.UnsignedInt
+  categoryId  Int?                @map("category_id") @db.UnsignedInt
+  notes       String?             @db.Text
+  frequency   RecurrenceFrequency
+  /// Every N units of `frequency` (e.g. every 2 weeks).
+  interval    Int                 @default(1) @db.UnsignedSmallInt
+  startDate   DateTime            @map("start_date") @db.Date
+  endDate     DateTime?           @map("end_date") @db.Date
+  nextRunDate DateTime?           @map("next_run_date") @db.Date
+  lastRunAt   DateTime?           @map("last_run_at")
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation("RecurringFrom", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toAccount    Account?      @relation("RecurringTo", fields: [toAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([isActive, nextRunDate])
+  @@index([userId])
+  @@map("recurring_rules")
+}
+
+// ── SaaS: plans, subscriptions, upgrade requests ─────────────────────────────
+
+model Plan {
+  id                      Int             @id @default(autoincrement()) @db.UnsignedInt
+  name                    String          @db.VarChar(80)
+  slug                    String          @unique @db.VarChar(80)
+  price                   Decimal         @default(0) @db.Decimal(10, 2)
+  currency                String          @default("USD") @db.Char(3)
+  interval                BillingInterval @default(MONTH)
+  description             String?         @db.Text
+  /// NULL = unlimited
+  maxAccounts             Int?            @map("max_accounts") @db.UnsignedInt
+  maxTransactionsPerMonth Int?            @map("max_transactions_per_month") @db.UnsignedInt
+  maxContacts             Int?            @map("max_contacts") @db.UnsignedInt
+  maxCategories           Int?            @map("max_categories") @db.UnsignedInt
+  maxBudgets              Int?            @map("max_budgets") @db.UnsignedInt
+  maxGoals                Int?            @map("max_goals") @db.UnsignedInt
+  maxRecurringRules       Int?            @map("max_recurring_rules") @db.UnsignedInt
+  hasExportImport         Boolean         @default(true) @map("has_export_import")
+  hasAttachments          Boolean         @default(false) @map("has_attachments")
+  hasAdvancedAnalytics    Boolean         @default(false) @map("has_advanced_analytics")
+  badgeColor              String          @default("indigo") @map("badge_color") @db.VarChar(20)
+  isActive                Boolean         @default(true) @map("is_active")
+  isPopular               Boolean         @default(false) @map("is_popular")
+  isDefault               Boolean         @default(false) @map("is_default")
+  sortOrder               Int             @default(0) @map("sort_order")
+  /// Marketing bullet points (string[]).
+  features                Json?
+  createdAt               DateTime        @default(now()) @map("created_at")
+  updatedAt               DateTime        @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+  requestsFrom  PlanChangeRequest[] @relation("FromPlan")
+  requestsTo    PlanChangeRequest[] @relation("ToPlan")
+
+  @@index([isActive, sortOrder])
+  @@map("plans")
+}
+
+/// History table: a user has many subscriptions over time, at most one current.
+model Subscription {
+  id          Int                @id @default(autoincrement()) @db.UnsignedInt
+  userId      Int                @map("user_id") @db.UnsignedInt
+  planId      Int                @map("plan_id") @db.UnsignedInt
+  status      SubscriptionStatus @default(ACTIVE)
+  periodStart DateTime           @map("period_start")
+  /// NULL = open-ended (e.g. the free plan).
+  periodEnd   DateTime?          @map("period_end")
+  canceledAt  DateTime?          @map("canceled_at")
+  endedAt     DateTime?          @map("ended_at")
+  /// 1 while this is the user's current subscription, NULL afterwards.
+  currentKey  Int?               @default(1) @map("current_key") @db.TinyInt
+  /// The approved request that created this subscription (if any).
+  requestId   Int?               @unique @map("request_id") @db.UnsignedInt
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan    Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  request PlanChangeRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, currentKey], map: "subscriptions_user_current_uq")
+  @@index([status, periodEnd])
+  @@index([planId, status])
+  @@map("subscriptions")
+}
+
+model PlanChangeRequest {
+  id           Int               @id @default(autoincrement()) @db.UnsignedInt
+  userId       Int               @map("user_id") @db.UnsignedInt
+  fromPlanId   Int?              @map("from_plan_id") @db.UnsignedInt
+  toPlanId     Int               @map("to_plan_id") @db.UnsignedInt
+  status       PlanRequestStatus @default(PENDING)
+  userNote     String?           @map("user_note") @db.Text
+  adminNote    String?           @map("admin_note") @db.Text
+  reviewedById Int?              @map("reviewed_by_id") @db.UnsignedInt
+  reviewedAt   DateTime?         @map("reviewed_at")
+  /// 1 while PENDING, NULL afterwards → at most one open request per user.
+  pendingKey   Int?              @default(1) @map("pending_key") @db.TinyInt
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  user         User          @relation("RequestedBy", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?         @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  fromPlan     Plan?         @relation("FromPlan", fields: [fromPlanId], references: [id], onDelete: SetNull)
+  toPlan       Plan          @relation("ToPlan", fields: [toPlanId], references: [id], onDelete: Restrict)
+  subscription Subscription?
+
+  @@unique([userId, pendingKey], map: "plan_requests_user_pending_uq")
+  @@index([status, createdAt])
+  @@map("plan_change_requests")
+}
+
+// ── Platform: notifications & audit ──────────────────────────────────────────
+
+model Notification {
+  id        Int              @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int              @map("user_id") @db.UnsignedInt
+  type      NotificationType
+  title     String           @db.VarChar(200)
+  body      String?          @db.Text
+  link      String?          @db.VarChar(255)
+  /// Prevents duplicate alerts, e.g. "budget:12:2026-11:exceeded".
+  dedupeKey String?          @map("dedupe_key") @db.VarChar(120)
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey], map: "notifications_user_dedupe_uq")
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        Int         @id @default(autoincrement()) @db.UnsignedInt
+  /// Actor (NULL for system jobs or deleted users).
+  userId    Int?        @map("user_id") @db.UnsignedInt
+  action    AuditAction
+  entity    String      @db.VarChar(60)
+  entityId  Int?        @map("entity_id") @db.UnsignedInt
+  before    Json?
+  after     Json?
+  ip        String?     @db.VarChar(45)
+  userAgent String?     @map("user_agent") @db.VarChar(255)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

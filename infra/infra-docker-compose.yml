@@ -1,0 +1,110 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Shared infrastructure stack — reused by Finlog and any future project.
+#
+#   docker network create shared_app_network          # once per server
+#   cp infra/.env.example infra/.env && nano infra/.env
+#   docker compose -f infra/infra-docker-compose.yml --env-file infra/.env up -d
+#
+# Services: MySQL 8.0 · Redis 7 · Nginx Proxy Manager (TLS/reverse proxy) · phpMyAdmin
+# Apps join the external `shared_app_network` and reach these by service name:
+#   mysql:3306   redis:6379
+# Admin UIs bind to 127.0.0.1 only — reach them via SSH tunnel, e.g.
+#   ssh -L 8081:127.0.0.1:8081 -L 8080:127.0.0.1:8080 user@your-vps
+# ─────────────────────────────────────────────────────────────────────────────
+name: infra
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+      - --max-connections=300
+      - --innodb-buffer-pool-size=${MYSQL_INNODB_BUFFER_POOL:-512M}
+      - --skip-name-resolve
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in infra/.env}
+      TZ: UTC
+      # Read by mysql/init/01-app-databases.sh on FIRST start only
+      FINLOG_DB_NAME: ${FINLOG_DB_NAME:-finlog}
+      FINLOG_DB_USER: ${FINLOG_DB_USER:-finlog}
+      FINLOG_DB_PASSWORD: ${FINLOG_DB_PASSWORD:?set FINLOG_DB_PASSWORD in infra/.env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    # Not published to the internet. Uncomment to allow a local tunnel/tool on the host:
+    # ports: ["127.0.0.1:3306:3306"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [shared_app_network]
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [shared_app_network]
+
+  # Reverse proxy + free Let's Encrypt certificates, managed from a web UI.
+  # Add a "Proxy Host" per app: finlog.example.com → http://finlog-web:80
+  proxy:
+    image: jc21/nginx-proxy-manager:2
+    container_name: proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8081:81" # admin UI (default login: admin@example.com / changeme — change immediately)
+    environment:
+      DISABLE_IPV6: "true"
+    volumes:
+      - npm_data:/data
+      - npm_letsencrypt:/etc/letsencrypt
+    healthcheck:
+      test: ["CMD", "/usr/bin/check-health"]
+      interval: 30s
+      timeout: 5s
+    networks: [shared_app_network]
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 128M
+      PMA_ABSOLUTE_URI: ${PMA_ABSOLUTE_URI:-}
+    ports:
+      - "127.0.0.1:8080:80"
+    networks: [shared_app_network]
+
+volumes:
+  mysql_data:
+  redis_data:
+  npm_data:
+  npm_letsencrypt:
+
+networks:
+  shared_app_network:
+    external: true
