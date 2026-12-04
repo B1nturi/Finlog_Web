@@ -9,8 +9,8 @@ import { startScheduler } from "./jobs/scheduler.ts";
 fs.mkdirSync(STORAGE_ROOT, { recursive: true });
 
 const app = createApp();
-const server = app.listen(env.PORT, () => {
-  logger.info(`Finlog API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+const server = app.listen(env.PORT, "0.0.0.0", () => {
+  logger.info(`Finlog API listening on http://0.0.0.0:${env.PORT} (${env.NODE_ENV})`);
 });
 
 const stopScheduler = env.SCHEDULER_ENABLED ? startScheduler() : () => undefined;

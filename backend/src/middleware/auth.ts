@@ -14,8 +14,14 @@ interface AccessPayload {
   fid?: string;
 }
 
+export function extractBearer(req: Request): string | undefined {
+  const header = req.get("authorization");
+  if (!header) return undefined;
+  return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() || undefined : undefined;
+}
+
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
-  const token = req.cookies?.[ACCESS_COOKIE];
+  const token = extractBearer(req) ?? req.cookies?.[ACCESS_COOKIE];
   if (!token) return next(unauthorized());
   try {
     const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ["HS256"] }) as unknown as AccessPayload;

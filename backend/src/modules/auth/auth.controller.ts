@@ -19,24 +19,34 @@ export function clearAuthCookies(res: Response) {
 }
 export const clientInfo = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.get("user-agent")?.slice(0, 255) });
 
+const isMobileClient = (req: Request) => req.get("x-client-platform")?.toLowerCase() === "mobile";
+const mobileTokenFields = (req: Request, t: IssuedTokens) =>
+  isMobileClient(req)
+    ? { accessToken: t.accessToken, refreshToken: t.refreshToken, refreshExpiresAt: t.refreshExpiresAt.toISOString() }
+    : {};
+const readRefreshToken = (req: Request): string | undefined => {
+  const bodyToken = typeof req.body?.refreshToken === "string" ? req.body.refreshToken.trim() : undefined;
+  return bodyToken || req.cookies?.[REFRESH_COOKIE];
+};
+
 export const authController = {
   async register(req: Request, res: Response) {
     const { user, tokens } = await authService.register(registerSchema.parse(req.body), clientInfo(req));
     setAuthCookies(res, tokens);
-    res.status(201).json({ user });
+    res.status(201).json({ user, ...mobileTokenFields(req, tokens) });
   },
 
   async login(req: Request, res: Response) {
     const { user, tokens } = await authService.login(loginSchema.parse(req.body), clientInfo(req));
     setAuthCookies(res, tokens);
-    res.json({ user });
+    res.json({ user, ...mobileTokenFields(req, tokens) });
   },
 
   async refresh(req: Request, res: Response) {
     try {
-      const tokens = await authService.refresh(req.cookies?.[REFRESH_COOKIE], clientInfo(req));
+      const tokens = await authService.refresh(readRefreshToken(req), clientInfo(req));
       setAuthCookies(res, tokens);
-      res.json({ ok: true });
+      res.json({ ok: true, ...mobileTokenFields(req, tokens) });
     } catch (err) {
       clearAuthCookies(res);
       throw err;
@@ -44,7 +54,7 @@ export const authController = {
   },
 
   async logout(req: Request, res: Response) {
-    await authService.logout(req.cookies?.[REFRESH_COOKIE]);
+    await authService.logout(readRefreshToken(req));
     clearAuthCookies(res);
     res.status(204).end();
   },
