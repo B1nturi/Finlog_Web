@@ -6,7 +6,8 @@
 ARG NODE_VERSION=22-bookworm-slim
 
 FROM node:${NODE_VERSION} AS base
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates tini \
+RUN apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Check-Date=false update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates tini \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Prisma 7 loads prisma.config.ts even for `generate`, which requires DATABASE_URL.
