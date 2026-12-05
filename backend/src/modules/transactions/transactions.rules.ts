@@ -126,6 +126,7 @@ export async function normalizeTxn(input: TxnInput, refs: Refs, ctx: Ctx = {}): 
     data: {
       kind,
       amount: input.amount,
+      feeAmount: input.feeAmount ?? "0",
       txnDate: input.txnDate,
       accountId: input.accountId,
       toAccountId,
@@ -134,6 +135,7 @@ export async function normalizeTxn(input: TxnInput, refs: Refs, ctx: Ctx = {}): 
       notes: input.notes ?? null,
       dueDate,
       loanId,
+      ...(ex ? {} : { clientId: input.clientId ?? null }),
     },
     tagIds,
   };

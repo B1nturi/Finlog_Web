@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma.ts";
 import { ZERO, dec, toNum, type Money } from "../../lib/money.ts";
-import { addMonths, addYears, formatMonth, monthRange, startOfMonth, todayUtc } from "../../lib/dates.ts";
+import { addMonths, addYears, formatMonth, monthRange, startOfMonth, todayInZone } from "../../lib/dates.ts";
 import { TxnKind } from "../../generated/prisma/enums.ts";
 import { accountsService } from "../accounts/accounts.service.ts";
 import { debtsService } from "../debts/debts.service.ts";
@@ -24,8 +24,8 @@ function buckets(period: Period, from: Date, to: Date) {
   return out;
 }
 
-function resolveRange(period: Period, fromMonth?: Date, toMonth?: Date): { from: Date; to: Date } {
-  const current = startOfMonth(todayUtc());
+function resolveRange(period: Period, today: Date, fromMonth?: Date, toMonth?: Date): { from: Date; to: Date } {
+  const current = startOfMonth(today);
   switch (period) {
     case "6m":
       return { from: addMonths(current, -5), to: current };
@@ -43,14 +43,18 @@ function resolveRange(period: Period, fromMonth?: Date, toMonth?: Date): { from:
   }
 }
 
-const sumOf = (rows: Array<{ kind: TxnKind; _sum: { amount: Money | null } }>, kind: TxnKind) =>
+const sumOf = (rows: Array<{ kind: TxnKind; _sum: { amount: Money | null; feeAmount: Money | null } }>, kind: TxnKind) =>
   rows.find((r) => r.kind === kind)?._sum.amount ?? ZERO;
+
+const sumFees = (rows: Array<{ _sum: { feeAmount: Money | null } }>) =>
+  rows.reduce<Money>((acc, r) => acc.add(r._sum.feeAmount ?? ZERO), ZERO);
 
 export const dashboardService = {
   async overview(userId: number, period: Period, fromMonth?: Date, toMonth?: Date) {
-    const today = todayUtc();
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const today = todayInZone(user?.timezone);
     const [mFrom, mTo] = monthRange(today);
-    const range = resolveRange(period, fromMonth, toMonth);
+    const range = resolveRange(period, today, fromMonth, toMonth);
     const granularity = period === "5y" ? "year" : "month";
     const rangeEnd = granularity === "year" ? addYears(new Date(Date.UTC(range.to.getUTCFullYear(), 0, 1)), 1) : addMonths(range.to, 1);
 
@@ -106,9 +110,10 @@ export const dashboardService = {
     const rest = sorted.slice(6).reduce((acc, e) => acc.add(e.amount), ZERO);
     if (rest.gt(0)) top.push({ name: "Other", color: null, icon: null, amount: toNum(rest) });
 
-    // Only true INCOME/EXPENSE count as cash-flow (Laravel counted borrowed money as income).
+    // Only true INCOME/EXPENSE (+ MFS/bank transaction fees) count as cash-flow.
     const monthIncome = sumOf(monthSums, TxnKind.INCOME);
-    const monthExpense = sumOf(monthSums, TxnKind.EXPENSE);
+    const monthExpense = sumOf(monthSums, TxnKind.EXPENSE).add(sumFees(monthSums));
+    const allTimeExpense = sumOf(allSums, TxnKind.EXPENSE).add(sumFees(allSums));
 
     return {
       period,
@@ -120,7 +125,7 @@ export const dashboardService = {
         monthNet: toNum(monthIncome.sub(monthExpense)),
         savingsRate: monthIncome.gt(0) ? Math.round(monthIncome.sub(monthExpense).div(monthIncome).mul(1000).toNumber()) / 10 : 0,
         allTimeIncome: toNum(sumOf(allSums, TxnKind.INCOME)),
-        allTimeExpense: toNum(sumOf(allSums, TxnKind.EXPENSE)),
+        allTimeExpense: toNum(allTimeExpense),
         receivable: debts.receivable,
         payable: debts.payable,
       },
@@ -138,7 +143,8 @@ export const dashboardService = {
   /** Advanced analytics (plan-gated): 12-month expense matrix by top-level category. */
   async analytics(userId: number) {
     await entitlements.assertFeature(userId, "advancedAnalytics");
-    const current = startOfMonth(todayUtc());
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const current = startOfMonth(todayInZone(user?.timezone));
     const from = addMonths(current, -11);
     const [rows, categories] = await Promise.all([
       repo.expenseByMonthCategory(userId, from, addMonths(current, 1)),

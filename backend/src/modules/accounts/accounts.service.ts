@@ -2,6 +2,8 @@ import { badRequest, notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
 import { ZERO, toNum } from "../../lib/money.ts";
+import { prisma } from "../../lib/prisma.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { AuditAction } from "../../generated/prisma/enums.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { accountsRepository as repo } from "./accounts.repository.ts";
@@ -25,6 +27,12 @@ export const accountsService = {
   },
 
   async create(actor: Actor, input: AccountInput) {
+    if (input.clientId) {
+      const existing = await prisma.account.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     await entitlements.assertCanCreate(actor.userId, "accounts");
     const account = await repo.create({ ...input, userId: actor.userId });
     await audit(actor, AuditAction.CREATE, "Account", account.id, { after: account });
@@ -33,7 +41,8 @@ export const accountsService = {
 
   async update(actor: Actor, id: number, input: AccountInput) {
     const before = await accountsService.get(actor.userId, id);
-    const account = await repo.update(id, input);
+    const { clientId: _ignored, ...updateData } = input;
+    const account = await repo.update(id, updateData);
     await audit(actor, AuditAction.UPDATE, "Account", id, { before, after: account });
     return account;
   },
@@ -53,6 +62,7 @@ export const accountsService = {
       return { archived: true, deleted: false };
     }
     await repo.delete(id);
+    await recordTombstone(actor.userId, "account", id);
     await audit(actor, AuditAction.DELETE, "Account", id, { before });
     return { archived: false, deleted: true };
   },

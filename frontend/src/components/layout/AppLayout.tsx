@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
   ArrowLeftRight, Bell, CalendarClock, ChartPie, CreditCard, FileSpreadsheet, FolderTree, Gauge, Handshake,
-  LogOut, Menu, PiggyBank, ScrollText, Settings, Shield, Tags, Target, Users, Wallet, X, Package, BadgeCheck,
+  Landmark, LogOut, Menu, PiggyBank, ScrollText, Settings, Shield, Tags, Target, Users, Wallet, X, Package, BadgeCheck,
 } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { api } from "@/lib/api";
@@ -26,6 +26,7 @@ const NAV: Array<{ heading?: string; items: Item[] }> = [
     items: [
       { to: "/budgets", label: "Budgets", icon: ChartPie },
       { to: "/goals", label: "Savings goals", icon: Target },
+      { to: "/deposits", label: "DPS & FDR", icon: Landmark },
     ],
   },
   {

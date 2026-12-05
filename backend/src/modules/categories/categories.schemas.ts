@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CategoryKind } from "../../generated/prisma/enums.ts";
+import { zClientId } from "../../lib/sync.ts";
 import { zBoolQuery, zColor, zIcon, zOptionalId } from "../../lib/zod.ts";
 
 export const categoryInputSchema = z.object({
@@ -9,6 +10,7 @@ export const categoryInputSchema = z.object({
   parentId: zOptionalId.nullable(),
   icon: zIcon,
   color: zColor,
+  clientId: zClientId,
 });
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 

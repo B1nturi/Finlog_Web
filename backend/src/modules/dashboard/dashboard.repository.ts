@@ -16,11 +16,22 @@ export const dashboardRepository = {
   trend: (userId: number, from: Date, toExclusive: Date, granularity: "month" | "year") => {
     const fmt = granularity === "month" ? "%Y-%m" : "%Y";
     return prisma.$queryRaw<BucketRow[]>(sql`
-      SELECT DATE_FORMAT(txn_date, ${fmt}) AS bucket, kind, SUM(amount) AS total
-      FROM transactions
-      WHERE user_id = ${userId}
-        AND kind IN ('INCOME', 'EXPENSE')
-        AND txn_date >= ${from} AND txn_date < ${toExclusive}
+      SELECT bucket, kind, SUM(total) AS total
+      FROM (
+        SELECT DATE_FORMAT(txn_date, ${fmt}) AS bucket, kind, SUM(amount) AS total
+        FROM transactions
+        WHERE user_id = ${userId}
+          AND kind IN ('INCOME', 'EXPENSE')
+          AND txn_date >= ${from} AND txn_date < ${toExclusive}
+        GROUP BY bucket, kind
+        UNION ALL
+        SELECT DATE_FORMAT(txn_date, ${fmt}) AS bucket, 'EXPENSE' AS kind, SUM(fee_amount) AS total
+        FROM transactions
+        WHERE user_id = ${userId}
+          AND fee_amount > 0
+          AND txn_date >= ${from} AND txn_date < ${toExclusive}
+        GROUP BY bucket
+      ) AS combined
       GROUP BY bucket, kind
       ORDER BY bucket
     `);
@@ -39,7 +50,7 @@ export const dashboardRepository = {
     prisma.transaction.groupBy({
       by: ["kind"],
       where: { userId, ...(from && toExclusive ? { txnDate: { gte: from, lt: toExclusive } } : {}) },
-      _sum: { amount: true },
+      _sum: { amount: true, feeAmount: true },
     }),
 
   expenseByCategory: (userId: number, from: Date, toExclusive: Date) =>

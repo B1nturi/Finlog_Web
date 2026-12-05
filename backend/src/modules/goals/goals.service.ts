@@ -5,6 +5,7 @@ import type { Actor } from "../../lib/context.ts";
 import { ZERO, dec, toNum } from "../../lib/money.ts";
 import { todayUtc } from "../../lib/dates.ts";
 import { AuditAction, NotificationType } from "../../generated/prisma/enums.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { notificationsService } from "../notifications/notifications.service.ts";
 import { accountBalances } from "../accounts/balance.service.ts";
@@ -17,6 +18,7 @@ export interface GoalInput {
   targetDate?: Date | null;
   color?: string | null;
   icon?: string | null;
+  clientId?: string;
 }
 
 async function validateAccount(userId: number, accountId?: number | null) {
@@ -70,6 +72,12 @@ export const goalsService = {
   },
 
   async create(actor: Actor, input: GoalInput) {
+    if (input.clientId) {
+      const existing = await prisma.savingsGoal.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     await entitlements.assertCanCreate(actor.userId, "goals");
     await validateAccount(actor.userId, input.accountId);
     const goal = await prisma.savingsGoal.create({
@@ -83,10 +91,11 @@ export const goalsService = {
     const before = await prisma.savingsGoal.findFirst({ where: { id, userId: actor.userId } });
     if (!before) throw notFound("Goal");
     await validateAccount(actor.userId, input.accountId);
+    const { clientId: _ignored, ...updateData } = input;
     const goal = await prisma.savingsGoal.update({
       where: { id },
       data: {
-        ...input,
+        ...updateData,
         accountId: input.accountId ?? null,
         // Re-evaluate achievement if the target moved.
         achievedAt: dec(input.targetAmount).eq(before.targetAmount) ? before.achievedAt : null,
@@ -112,6 +121,7 @@ export const goalsService = {
     const before = await prisma.savingsGoal.findFirst({ where: { id, userId: actor.userId } });
     if (!before) throw notFound("Goal");
     await prisma.savingsGoal.delete({ where: { id } });
+    await recordTombstone(actor.userId, "goal", id);
     await audit(actor, AuditAction.DELETE, "SavingsGoal", id, { before });
   },
 };

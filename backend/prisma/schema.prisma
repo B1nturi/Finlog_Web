@@ -86,6 +86,14 @@ enum RecurrenceFrequency {
   YEARLY
 }
 
+enum DepositSchemeType {
+  DPS
+  FDR
+  SANCHAYPATRA
+  SOMITI
+  OTHER
+}
+
 enum NotificationType {
   PLAN_REQUEST_APPROVED
   PLAN_REQUEST_REJECTED
@@ -118,6 +126,7 @@ model User {
   passwordHash    String    @map("password_hash") @db.VarChar(255)
   role            Role      @default(USER)
   baseCurrency    String    @default("BDT") @map("base_currency") @db.Char(3)
+  timezone        String    @default("Asia/Dhaka") @db.VarChar(64)
   emailVerifiedAt DateTime? @map("email_verified_at")
   lastLoginAt     DateTime? @map("last_login_at")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -131,6 +140,7 @@ model User {
   attachments      Attachment[]
   budgets          Budget[]
   savingsGoals     SavingsGoal[]
+  depositSchemes   DepositScheme[]
   recurringRules   RecurringRule[]
   subscriptions    Subscription[]
   planRequests     PlanChangeRequest[] @relation("RequestedBy")
@@ -138,6 +148,7 @@ model User {
   refreshTokens    RefreshToken[]
   notifications    Notification[]
   auditLogs        AuditLog[]
+  syncTombstones   SyncTombstone[]
 
   @@map("users")
 }
@@ -173,12 +184,14 @@ model Account {
   name             String      @db.VarChar(120)
   type             AccountType @default(BANK)
   currency         String      @default("BDT") @db.Char(3)
+  openingBalance   Decimal     @default(0) @map("opening_balance") @db.Decimal(19, 4)
   color            String?     @db.VarChar(7)
   icon             String?     @db.VarChar(40)
   excludeFromTotal Boolean     @default(false) @map("exclude_from_total")
   sortOrder        Int         @default(0) @map("sort_order")
   archivedAt       DateTime?   @map("archived_at")
   liveKey          Int?        @default(1) @map("live_key") @db.TinyInt
+  clientId         String?     @map("client_id") @db.Char(36)
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime    @updatedAt @map("updated_at")
 
@@ -188,9 +201,12 @@ model Account {
   recurringFrom     RecurringRule[] @relation("RecurringFrom")
   recurringTo       RecurringRule[] @relation("RecurringTo")
   savingsGoals      SavingsGoal[]
+  depositSchemes    DepositScheme[]
 
   @@unique([userId, name, liveKey], map: "accounts_user_name_live_uq")
+  @@unique([userId, clientId], map: "accounts_user_client_uq")
   @@index([userId, archivedAt])
+  @@index([userId, updatedAt])
   @@map("accounts")
 }
 
@@ -206,6 +222,7 @@ model Category {
   color      String?      @db.VarChar(7)
   archivedAt DateTime?    @map("archived_at")
   liveKey    Int?         @default(1) @map("live_key") @db.TinyInt
+  clientId   String?      @map("client_id") @db.Char(36)
   createdAt  DateTime     @default(now()) @map("created_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
 
@@ -217,7 +234,9 @@ model Category {
   recurringRules RecurringRule[]
 
   @@unique([userId, kind, name, liveKey], map: "categories_user_kind_name_live_uq")
+  @@unique([userId, clientId], map: "categories_user_client_uq")
   @@index([userId, kind])
+  @@index([userId, updatedAt])
   @@index([parentId])
   @@map("categories")
 }
@@ -232,6 +251,7 @@ model Contact {
   notes      String?     @db.Text
   archivedAt DateTime?   @map("archived_at")
   liveKey    Int?        @default(1) @map("live_key") @db.TinyInt
+  clientId   String?     @map("client_id") @db.Char(36)
   createdAt  DateTime    @default(now()) @map("created_at")
   updatedAt  DateTime    @updatedAt @map("updated_at")
 
@@ -239,6 +259,8 @@ model Contact {
   transactions Transaction[]
 
   @@unique([userId, name, liveKey], map: "contacts_user_name_live_uq")
+  @@unique([userId, clientId], map: "contacts_user_client_uq")
+  @@index([userId, updatedAt])
   @@map("contacts")
 }
 
@@ -247,12 +269,16 @@ model Tag {
   userId    Int      @map("user_id") @db.UnsignedInt
   name      String   @db.VarChar(60)
   color     String?  @db.VarChar(7)
+  clientId  String?  @map("client_id") @db.Char(36)
   createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions TransactionTag[]
 
   @@unique([userId, name])
+  @@unique([userId, clientId], map: "tags_user_client_uq")
+  @@index([userId, updatedAt])
   @@map("tags")
 }
 
@@ -263,6 +289,7 @@ model Transaction {
   userId          Int       @map("user_id") @db.UnsignedInt
   kind            TxnKind
   amount          Decimal   @db.Decimal(19, 4)
+  feeAmount       Decimal   @default(0) @map("fee_amount") @db.Decimal(19, 4)
   txnDate         DateTime  @map("txn_date") @db.Date
   accountId       Int       @map("account_id") @db.UnsignedInt
   toAccountId     Int?      @map("to_account_id") @db.UnsignedInt
@@ -277,6 +304,7 @@ model Transaction {
   /// scheduler is idempotent even with several app instances.
   recurringRuleId Int?      @map("recurring_rule_id") @db.UnsignedInt
   occurrenceDate  DateTime? @map("occurrence_date") @db.Date
+  clientId        String?   @map("client_id") @db.Char(36)
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
@@ -292,14 +320,17 @@ model Transaction {
   attachments   Attachment[]
 
   @@unique([recurringRuleId, occurrenceDate], map: "transactions_rule_occurrence_uq")
+  @@unique([userId, clientId], map: "transactions_user_client_uq")
   @@index([userId, txnDate])
   @@index([userId, kind, txnDate])
+  @@index([userId, accountId, kind])
   @@index([accountId, kind])
   @@index([toAccountId])
   @@index([categoryId])
   @@index([contactId, kind])
   @@index([loanId])
   @@index([userId, createdAt])
+  @@index([userId, updatedAt])
   @@map("transactions")
 }
 
@@ -347,6 +378,7 @@ model Budget {
   alertThreshold Int      @default(80) @map("alert_threshold") @db.UnsignedTinyInt
   rollover       Boolean  @default(false)
   isActive       Boolean  @default(true) @map("is_active")
+  clientId       String?  @map("client_id") @db.Char(36)
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -354,6 +386,8 @@ model Budget {
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([userId, categoryId])
+  @@unique([userId, clientId], map: "budgets_user_client_uq")
+  @@index([userId, updatedAt])
   @@map("budgets")
 }
 
@@ -369,14 +403,52 @@ model SavingsGoal {
   color        String?   @db.VarChar(7)
   icon         String?   @db.VarChar(40)
   achievedAt   DateTime? @map("achieved_at")
+  clientId     String?   @map("client_id") @db.Char(36)
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, clientId], map: "savings_goals_user_client_uq")
   @@index([userId])
+  @@index([userId, updatedAt])
   @@map("savings_goals")
+}
+
+/// Bangladesh fixed-deposit / savings schemes: DPS, FDR, Sanchaypatra, Somiti.
+model DepositScheme {
+  id                 Int               @id @default(autoincrement()) @db.UnsignedInt
+  userId             Int               @map("user_id") @db.UnsignedInt
+  name               String            @db.VarChar(120)
+  type               DepositSchemeType @default(DPS)
+  institution        String?           @db.VarChar(120)
+  /// Total deposited so far (lump sum for FDR/Sanchaypatra, cumulative for DPS/Somiti).
+  principal          Decimal           @default(0) @db.Decimal(19, 4)
+  /// Monthly installment for DPS / Somiti (NULL for FDR / Sanchaypatra).
+  monthlyInstallment Decimal?          @map("monthly_installment") @db.Decimal(19, 4)
+  /// Annual profit / interest rate in % (e.g. 9.50).
+  profitRate         Decimal?          @map("profit_rate") @db.Decimal(6, 3)
+  startDate          DateTime          @map("start_date") @db.Date
+  maturityDate       DateTime?         @map("maturity_date") @db.Date
+  maturityAmount     Decimal?          @map("maturity_amount") @db.Decimal(19, 4)
+  accountId          Int?              @map("account_id") @db.UnsignedInt
+  /// When true, a linked monthly RecurringRule auto-deducts `monthlyInstallment` from `accountId`.
+  autoDeduct         Boolean           @default(false) @map("auto_deduct")
+  notes              String?           @db.Text
+  isActive           Boolean           @default(true) @map("is_active")
+  clientId           String?           @map("client_id") @db.Char(36)
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account        Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  recurringRules RecurringRule[]
+
+  @@unique([userId, clientId], map: "deposit_schemes_user_client_uq")
+  @@index([userId, isActive])
+  @@index([userId, updatedAt])
+  @@map("deposit_schemes")
 }
 
 model RecurringRule {
@@ -384,31 +456,36 @@ model RecurringRule {
   userId      Int                 @map("user_id") @db.UnsignedInt
   name        String              @db.VarChar(120)
   /// INCOME / EXPENSE / TRANSFER only.
-  kind        TxnKind
-  amount      Decimal             @db.Decimal(19, 4)
-  accountId   Int                 @map("account_id") @db.UnsignedInt
-  toAccountId Int?                @map("to_account_id") @db.UnsignedInt
-  categoryId  Int?                @map("category_id") @db.UnsignedInt
-  notes       String?             @db.Text
-  frequency   RecurrenceFrequency
+  kind            TxnKind
+  amount          Decimal             @db.Decimal(19, 4)
+  feeAmount       Decimal             @default(0) @map("fee_amount") @db.Decimal(19, 4)
+  accountId       Int                 @map("account_id") @db.UnsignedInt
+  toAccountId     Int?                @map("to_account_id") @db.UnsignedInt
+  categoryId      Int?                @map("category_id") @db.UnsignedInt
+  /// Optional link: posting this rule also increments `DepositScheme.principal`.
+  depositSchemeId Int?                @map("deposit_scheme_id") @db.UnsignedInt
+  notes           String?             @db.Text
+  frequency       RecurrenceFrequency
   /// Every N units of `frequency` (e.g. every 2 weeks).
-  interval    Int                 @default(1) @db.UnsignedSmallInt
-  startDate   DateTime            @map("start_date") @db.Date
-  endDate     DateTime?           @map("end_date") @db.Date
-  nextRunDate DateTime?           @map("next_run_date") @db.Date
-  lastRunAt   DateTime?           @map("last_run_at")
-  isActive    Boolean             @default(true) @map("is_active")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
+  interval        Int                 @default(1) @db.UnsignedSmallInt
+  startDate       DateTime            @map("start_date") @db.Date
+  endDate         DateTime?           @map("end_date") @db.Date
+  nextRunDate     DateTime?           @map("next_run_date") @db.Date
+  lastRunAt       DateTime?           @map("last_run_at")
+  isActive        Boolean             @default(true) @map("is_active")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account      Account       @relation("RecurringFrom", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  toAccount    Account?      @relation("RecurringTo", fields: [toAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  transactions Transaction[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account        @relation("RecurringFrom", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toAccount     Account?       @relation("RecurringTo", fields: [toAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category      Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  depositScheme DepositScheme? @relation(fields: [depositSchemeId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
 
   @@index([isActive, nextRunDate])
   @@index([userId])
+  @@index([depositSchemeId])
   @@map("recurring_rules")
 }
 
@@ -419,7 +496,7 @@ model Plan {
   name                    String          @db.VarChar(80)
   slug                    String          @unique @db.VarChar(80)
   price                   Decimal         @default(0) @db.Decimal(10, 2)
-  currency                String          @default("USD") @db.Char(3)
+  currency                String          @default("BDT") @db.Char(3)
   interval                BillingInterval @default(MONTH)
   description             String?         @db.Text
   /// NULL = unlimited
@@ -545,4 +622,18 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// Records hard deletes so offline mobile clients can prune deleted rows via delta sync.
+model SyncTombstone {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int      @map("user_id") @db.UnsignedInt
+  entity    String   @db.VarChar(30)
+  entityId  Int      @map("entity_id") @db.UnsignedInt
+  deletedAt DateTime @default(now()) @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deletedAt])
+  @@map("sync_tombstones")
 }

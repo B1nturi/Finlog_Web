@@ -17,6 +17,7 @@ interface Values {
   name: string;
   type: AccountType;
   currency: string;
+  openingBalance: string;
   color: string | null;
   excludeFromTotal: boolean;
   sortOrder: number;
@@ -32,6 +33,7 @@ function AccountForm({ account, open, onClose }: { account: Account | null; open
         name: account?.name ?? "",
         type: account?.type ?? "BANK",
         currency: account?.currency ?? user?.baseCurrency ?? "BDT",
+        openingBalance: account ? String(account.openingBalance ?? 0) : "0",
         color: account?.color ?? null,
         excludeFromTotal: account?.excludeFromTotal ?? false,
         sortOrder: account?.sortOrder ?? 0,
@@ -67,6 +69,9 @@ function AccountForm({ account, open, onClose }: { account: Account | null; open
             <Input maxLength={3} className="uppercase" {...form.register("currency")} />
           </Field>
         </div>
+        <Field label="Opening balance" error={e.openingBalance?.message} hint="Starting cash/bank/bKash balance (does not count as income)">
+          <Input inputMode="decimal" placeholder="0" {...form.register("openingBalance")} invalid={!!e.openingBalance} />
+        </Field>
         <Field label="Colour">
           <Controller control={form.control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
         </Field>

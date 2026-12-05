@@ -10,6 +10,7 @@ export type BillingInterval = "MONTH" | "YEAR";
 export type SubscriptionStatus = "ACTIVE" | "CANCELED" | "EXPIRED";
 export type PlanRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
 export type Frequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+export type DepositSchemeType = "DPS" | "FDR" | "SANCHAYPATRA" | "SOMITI" | "OTHER";
 
 export interface Paged<T> {
   items: T[];
@@ -22,6 +23,7 @@ export interface User {
   email: string;
   role: Role;
   baseCurrency: string;
+  timezone: string;
   emailVerifiedAt: string | null;
   createdAt: string;
 }
@@ -58,6 +60,7 @@ export interface Account {
   name: string;
   type: AccountType;
   currency: string;
+  openingBalance: number;
   color: string | null;
   icon: string | null;
   excludeFromTotal: boolean;
@@ -115,6 +118,7 @@ export interface Transaction {
   id: number;
   kind: TxnKind;
   amount: number;
+  feeAmount: number;
   txnDate: string;
   accountId: number;
   toAccountId: number | null;
@@ -201,6 +205,27 @@ export interface Goal {
   percentage: number;
   monthlyNeeded: number | null;
   isOverdue: boolean;
+}
+
+export interface DepositScheme {
+  id: number;
+  name: string;
+  type: DepositSchemeType;
+  institution: string | null;
+  principal: number;
+  monthlyInstallment: number | null;
+  profitRate: number | null;
+  startDate: string;
+  maturityDate: string | null;
+  maturityAmount: number | null;
+  accountId: number | null;
+  account: { id: number; name: string; color: string | null } | null;
+  autoDeduct: boolean;
+  nextAutoDeductDate: string | null;
+  notes: string | null;
+  isActive: boolean;
+  daysToMaturity: number | null;
+  isMatured: boolean;
 }
 
 export interface RecurringRule {

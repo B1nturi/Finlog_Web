@@ -10,7 +10,7 @@ import { authRepository, publicUserSelect } from "../auth/auth.repository.ts";
 import { hashPassword, verifyPassword } from "../auth/auth.service.ts";
 
 export const profileService = {
-  async update(actor: Actor, input: { name: string; email: string; baseCurrency: string }) {
+  async update(actor: Actor, input: { name: string; email: string; baseCurrency: string; timezone?: string }) {
     const before = await prisma.user.findUnique({ where: { id: actor.userId }, select: publicUserSelect });
     if (!before) throw notFound("User");
     if (input.email !== before.email) {

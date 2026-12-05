@@ -1,6 +1,8 @@
 import { badRequest, notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
+import { prisma } from "../../lib/prisma.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { AuditAction } from "../../generated/prisma/enums.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { debtsService } from "../debts/debts.service.ts";
@@ -33,6 +35,12 @@ export const contactsService = {
   },
 
   async create(actor: Actor, input: ContactInput) {
+    if (input.clientId) {
+      const existing = await prisma.contact.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     await entitlements.assertCanCreate(actor.userId, "contacts");
     const contact = await repo.create({ ...input, userId: actor.userId });
     await audit(actor, AuditAction.CREATE, "Contact", contact.id, { after: contact });
@@ -41,7 +49,8 @@ export const contactsService = {
 
   async update(actor: Actor, id: number, input: ContactInput) {
     const before = await contactsService.get(actor.userId, id);
-    const contact = await repo.update(id, input);
+    const { clientId: _ignored, ...updateData } = input;
+    const contact = await repo.update(id, updateData);
     await audit(actor, AuditAction.UPDATE, "Contact", id, { before, after: contact });
     return contact;
   },
@@ -55,6 +64,7 @@ export const contactsService = {
       return { archived: true, deleted: false };
     }
     await repo.delete(id);
+    await recordTombstone(actor.userId, "contact", id);
     await audit(actor, AuditAction.DELETE, "Contact", id, { before });
     return { archived: false, deleted: true };
   },

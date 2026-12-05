@@ -174,9 +174,18 @@ export const recurringService = {
         await entitlements.assertCanCreate(rule.userId, "transactions");
         const n = await normalizeTxn(
           {
-            kind: rule.kind, amount: rule.amount.toString(), txnDate: next, accountId: rule.accountId,
-            toAccountId: rule.toAccountId, categoryId: rule.categoryId, contactId: null, notes: rule.notes,
-            dueDate: null, loanId: null, tagIds: [],
+            kind: rule.kind,
+            amount: rule.amount.toString(),
+            feeAmount: rule.feeAmount.toString(),
+            txnDate: next,
+            accountId: rule.accountId,
+            toAccountId: rule.toAccountId,
+            categoryId: rule.categoryId,
+            contactId: null,
+            notes: rule.notes,
+            dueDate: null,
+            loanId: null,
+            tagIds: [],
           },
           refs,
         );
@@ -184,6 +193,12 @@ export const recurringService = {
         await prisma.$transaction(async (tx) => {
           await transactionsRepository.create(tx, { ...n.data, userId: rule.userId, recurringRuleId: rule.id, occurrenceDate }, []);
           await tx.recurringRule.update({ where: { id: rule.id }, data: { lastRunAt: new Date() } });
+          if (rule.depositSchemeId) {
+            await tx.depositScheme.update({
+              where: { id: rule.depositSchemeId },
+              data: { principal: { increment: rule.amount } },
+            });
+          }
         });
         posted++;
         touched.push({ categoryId: n.data.categoryId ?? null, txnDate: occurrenceDate, kind: rule.kind });

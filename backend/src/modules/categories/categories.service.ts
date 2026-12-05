@@ -1,6 +1,8 @@
 import { badRequest, invalid, notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
+import { prisma } from "../../lib/prisma.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { AuditAction, type CategoryKind } from "../../generated/prisma/enums.ts";
 import type { Category } from "../../generated/prisma/client.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
@@ -92,6 +94,12 @@ export const categoriesService = {
   },
 
   async create(actor: Actor, input: CategoryInput) {
+    if (input.clientId) {
+      const existing = await prisma.category.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     await entitlements.assertCanCreate(actor.userId, "categories");
     const all = await repo.listAll(actor.userId, true);
     await validateParent(actor.userId, input, all);
@@ -113,7 +121,8 @@ export const categoriesService = {
       throw invalid("isGroup", "This category already has transactions, so it cannot become a group");
     }
     await validateParent(actor.userId, input, all, id);
-    const category = await repo.update(id, { ...input, parentId: input.parentId ?? null });
+    const { clientId: _ignored, ...updateData } = input;
+    const category = await repo.update(id, { ...updateData, parentId: input.parentId ?? null });
     await audit(actor, AuditAction.UPDATE, "Category", id, { before, after: category });
     return category;
   },
@@ -129,6 +138,7 @@ export const categoriesService = {
       return { archived: true, deleted: false };
     }
     await repo.delete(id);
+    await recordTombstone(actor.userId, "category", id);
     await audit(actor, AuditAction.DELETE, "Category", id, { before });
     return { archived: false, deleted: true };
   },

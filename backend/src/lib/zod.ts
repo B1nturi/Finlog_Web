@@ -40,6 +40,11 @@ export const zMoneyNonNegative = z
   .transform((v) => String(v).trim())
   .refine((v) => /^\d{1,15}(\.\d{1,4})?$/.test(v), "Enter a valid amount (max 4 decimals)");
 
+export const zMoneySigned = z
+  .union([z.string(), z.number()])
+  .transform((v) => String(v).trim())
+  .refine((v) => /^-?\d{1,15}(\.\d{1,4})?$/.test(v), "Enter a valid amount (max 4 decimals)");
+
 export const zId = z.coerce.number().int().positive();
 export const zOptionalId = z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().int().positive().optional());
 export const zColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour like #4f46e5").nullish();

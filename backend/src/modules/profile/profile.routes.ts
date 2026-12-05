@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { actorOf } from "../../lib/context.ts";
+import { DEFAULT_TIMEZONE, isValidTimeZone } from "../../lib/dates.ts";
 import { REFRESH_COOKIE } from "../../middleware/auth.ts";
 import { passwordSchema } from "../auth/auth.schemas.ts";
 import { authService } from "../auth/auth.service.ts";
@@ -11,6 +12,7 @@ const profileInput = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().email().max(191),
   baseCurrency: z.string().trim().length(3).toUpperCase().default("BDT"),
+  timezone: z.string().trim().min(1).max(64).refine(isValidTimeZone, "Invalid timezone").default(DEFAULT_TIMEZONE),
 });
 const passwordInput = z
   .object({ currentPassword: z.string().min(1), newPassword: passwordSchema, confirmPassword: z.string() })

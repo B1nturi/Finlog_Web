@@ -3,6 +3,7 @@ import { z } from "zod";
 import { actorOf } from "../../lib/context.ts";
 import { parseMonth } from "../../lib/dates.ts";
 import { idParam, zAmount, zId, zMonth } from "../../lib/zod.ts";
+import { zClientId } from "../../lib/sync.ts";
 import { budgetsService } from "./budgets.service.ts";
 
 const budgetInput = z.object({
@@ -11,6 +12,7 @@ const budgetInput = z.object({
   alertThreshold: z.coerce.number().int().min(1).max(100).default(80),
   rollover: z.boolean().default(false),
   isActive: z.boolean().default(true),
+  clientId: zClientId,
 });
 const listQuery = z.object({ month: zMonth.optional() });
 

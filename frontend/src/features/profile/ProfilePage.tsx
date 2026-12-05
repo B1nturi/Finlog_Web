@@ -13,9 +13,15 @@ export default function ProfilePage() {
   const { user, refresh, logout } = useAuth();
   const navigate = useNavigate();
 
-  const profile = useForm<{ name: string; email: string; baseCurrency: string }>();
+  const profile = useForm<{ name: string; email: string; baseCurrency: string; timezone: string }>();
   useEffect(() => {
-    if (user) profile.reset({ name: user.name, email: user.email, baseCurrency: user.baseCurrency });
+    if (user)
+      profile.reset({
+        name: user.name,
+        email: user.email,
+        baseCurrency: user.baseCurrency,
+        timezone: user.timezone || "Asia/Dhaka",
+      });
   }, [user, profile]);
   const saveProfile = profile.handleSubmit(async (v) => {
     try {
@@ -61,6 +67,7 @@ export default function ProfilePage() {
             <Field label="Name" error={pe.name?.message}><Input {...profile.register("name", { required: "Required" })} /></Field>
             <Field label="Email" error={pe.email?.message}><Input type="email" {...profile.register("email", { required: "Required" })} /></Field>
             <Field label="Base currency" error={pe.baseCurrency?.message} hint="Used for totals and the dashboard (e.g. BDT, USD)"><Input maxLength={3} className="uppercase" {...profile.register("baseCurrency")} /></Field>
+            <Field label="Timezone" error={pe.timezone?.message} hint="e.g. Asia/Dhaka (UTC+6)"><Input {...profile.register("timezone")} /></Field>
             <div className="flex items-end justify-end sm:col-span-2"><Button type="submit" loading={profile.formState.isSubmitting}>Save profile</Button></div>
           </form>
         </Card>

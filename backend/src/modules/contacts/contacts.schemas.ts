@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ContactKind } from "../../generated/prisma/enums.ts";
+import { zClientId } from "../../lib/sync.ts";
 import { zBoolQuery } from "../../lib/zod.ts";
 
 export const contactInputSchema = z.object({
@@ -8,6 +9,7 @@ export const contactInputSchema = z.object({
   phone: z.string().trim().max(40).nullish(),
   email: z.preprocess((v) => (v === "" ? null : v), z.string().trim().email("Enter a valid email").max(191).nullish()),
   notes: z.string().trim().max(2000).nullish(),
+  clientId: zClientId,
 });
 export type ContactInput = z.infer<typeof contactInputSchema>;
 

@@ -24,10 +24,12 @@ import { attachmentRoutes } from "./modules/attachments/attachments.routes.ts";
 import { debtRoutes } from "./modules/debts/debts.routes.ts";
 import { budgetRoutes } from "./modules/budgets/budgets.routes.ts";
 import { goalRoutes } from "./modules/goals/goals.routes.ts";
+import { depositRoutes } from "./modules/deposits/deposits.routes.ts";
 import { recurringRoutes } from "./modules/recurring/recurring.routes.ts";
 import { dashboardRoutes } from "./modules/dashboard/dashboard.routes.ts";
 import { importExportRoutes } from "./modules/importExport/importExport.routes.ts";
 import { notificationRoutes } from "./modules/notifications/notifications.routes.ts";
+import { syncRoutes } from "./modules/sync/sync.routes.ts";
 import { adminRoutes } from "./modules/admin/admin.routes.ts";
 
 export function createApp() {
@@ -80,9 +82,11 @@ export function createApp() {
   api.use("/debts", debtRoutes);
   api.use("/budgets", budgetRoutes);
   api.use("/goals", goalRoutes);
+  api.use("/deposits", depositRoutes);
   api.use("/recurring", recurringRoutes);
   api.use("/io", importExportRoutes);
   api.use("/notifications", notificationRoutes);
+  api.use("/sync", syncRoutes);
   api.use("/admin", requireAdmin, adminRoutes);
 
   app.use("/api", api);

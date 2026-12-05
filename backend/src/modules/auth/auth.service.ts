@@ -8,6 +8,7 @@ import { audit } from "../../lib/audit.ts";
 import { AuditAction, type Role } from "../../generated/prisma/enums.ts";
 import { authRepository } from "./auth.repository.ts";
 import { billingService } from "../billing/billing.service.ts";
+import { seedStarterCategories } from "../categories/starterCategories.ts";
 
 const BCRYPT_ROUNDS = 12;
 // Keeps login timing constant when the email does not exist.
@@ -65,6 +66,7 @@ export const authService = {
     const user = await prisma.$transaction(async (tx) => {
       const created = await authRepository.createUser(tx, { name: input.name, email: input.email, passwordHash });
       await billingService.startDefaultSubscription(tx, created.id);
+      await seedStarterCategories(tx, created.id);
       return created;
     });
     await audit({ userId: user.id, role: user.role, ...client }, AuditAction.CREATE, "User", user.id, { after: user });

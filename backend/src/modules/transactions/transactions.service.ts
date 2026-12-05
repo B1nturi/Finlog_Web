@@ -6,12 +6,13 @@ import { ZERO, toNum, type Money } from "../../lib/money.ts";
 import { paged, skipTake } from "../../lib/pagination.ts";
 import { removeFile } from "../../lib/storage.ts";
 import { logger } from "../../lib/logger.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { AuditAction, TxnKind } from "../../generated/prisma/enums.ts";
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { budgetsService } from "../budgets/budgets.service.ts";
 import { subtreeIds } from "../categories/categories.service.ts";
-import { buildWhere, present, transactionsRepository as repo } from "./transactions.repository.ts";
+import { buildWhere, present, transactionsRepository as repo, txnInclude, type TxnWithRelations } from "./transactions.repository.ts";
 import { loadRefs, normalizeTxn, type NormalizedTxn } from "./transactions.rules.ts";
 import type { TxnFilter, TxnInput, TxnListQuery } from "./transactions.schemas.ts";
 
@@ -77,23 +78,60 @@ export const transactionsService = {
     return { ...rest, tags: tags.map((x) => x.tag), attachmentCount: _count.attachments, settlementCount: _count.settlements };
   },
 
-  /** Creates 1..50 transactions atomically. Plan quota is checked for the whole batch. */
+  /** Creates 1..50 transactions atomically. Idempotent on `clientId` for offline retries. */
   async create(actor: Actor, inputs: TxnInput[]) {
-    await entitlements.assertCanCreate(actor.userId, "transactions", inputs.length);
-    const refs = await loadRefs(actor.userId);
-    const loanSettled = new Map<number, Money>();
-    const normalized: NormalizedTxn[] = [];
-    for (const [i, input] of inputs.entries()) {
-      normalized.push(await normalizeTxn(input, refs, { prefix: inputs.length > 1 ? `transactions.${i}.` : "", loanSettled }));
+    const clientIds = inputs.map((i) => i.clientId).filter((v): v is string => !!v);
+    const existingByClient = new Map<string, TxnWithRelations>();
+    if (clientIds.length > 0) {
+      const found = await prisma.transaction.findMany({
+        where: { userId: actor.userId, clientId: { in: clientIds } },
+        include: txnInclude,
+      });
+      for (const row of found) {
+        if (row.clientId) existingByClient.set(row.clientId, row);
+      }
     }
-    const created = await prisma.$transaction(async (tx) => {
-      const out = [];
-      for (const n of normalized) out.push(await repo.create(tx, { ...n.data, userId: actor.userId }, n.tagIds));
-      return out;
-    });
-    for (const t of created) await audit(actor, AuditAction.CREATE, "Transaction", t.id, { after: t });
-    await budgetsService.checkAlerts(actor.userId, created).catch((err) => logger.warn({ err }, "budget alert check failed"));
-    return created.map(present);
+
+    const toCreate: Array<{ index: number; input: TxnInput }> = [];
+    for (const [i, input] of inputs.entries()) {
+      if (input.clientId && existingByClient.has(input.clientId)) continue;
+      toCreate.push({ index: i, input });
+    }
+
+    const createdByIndex = new Map<number, TxnWithRelations>();
+    if (toCreate.length > 0) {
+      await entitlements.assertCanCreate(actor.userId, "transactions", toCreate.length);
+      const refs = await loadRefs(actor.userId);
+      const loanSettled = new Map<number, Money>();
+      const normalized: Array<{ index: number; n: NormalizedTxn }> = [];
+      for (const { index, input } of toCreate) {
+        normalized.push({
+          index,
+          n: await normalizeTxn(input, refs, { prefix: inputs.length > 1 ? `transactions.${index}.` : "", loanSettled }),
+        });
+      }
+      const created = await prisma.$transaction(async (tx) => {
+        const out: Array<{ index: number; row: TxnWithRelations }> = [];
+        for (const { index, n } of normalized) {
+          out.push({ index, row: await repo.create(tx, { ...n.data, userId: actor.userId }, n.tagIds) });
+        }
+        return out;
+      });
+      for (const { index, row } of created) {
+        createdByIndex.set(index, row);
+        await audit(actor, AuditAction.CREATE, "Transaction", row.id, { after: row });
+      }
+      await budgetsService
+        .checkAlerts(actor.userId, created.map((c) => c.row))
+        .catch((err) => logger.warn({ err }, "budget alert check failed"));
+    }
+
+    const ordered: TxnWithRelations[] = [];
+    for (const [i, input] of inputs.entries()) {
+      const row = (input.clientId ? existingByClient.get(input.clientId) : undefined) ?? createdByIndex.get(i);
+      if (row) ordered.push(row);
+    }
+    return ordered.map(present);
   },
 
   /** Editing never consumes plan quota (Laravel blocked edits at the monthly limit). */
@@ -126,6 +164,7 @@ export const transactionsService = {
     const files = await repo.attachmentKeys(id);
     // Linked repayments keep existing (loan_id → NULL via FK) and still count toward the contact balance.
     await prisma.$transaction((tx) => repo.delete(tx, id));
+    await recordTombstone(actor.userId, "transaction", id);
     await Promise.all(files.map((f) => removeFile(f.storageKey).catch(() => undefined)));
     await audit(actor, AuditAction.DELETE, "Transaction", id, { before });
   },

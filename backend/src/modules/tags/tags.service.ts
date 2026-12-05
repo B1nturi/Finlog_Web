@@ -3,10 +3,12 @@ import { notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
 import { AuditAction } from "../../generated/prisma/enums.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 
 export interface TagInput {
   name: string;
   color?: string | null;
+  clientId?: string;
 }
 
 export const tagsRepository = {
@@ -28,6 +30,12 @@ export const tagsService = {
     return tags.map(({ _count, ...t }) => ({ ...t, transactionCount: _count.transactions }));
   },
   async create(actor: Actor, input: TagInput) {
+    if (input.clientId) {
+      const existing = await prisma.tag.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     const tag = await tagsRepository.create(actor.userId, input);
     await audit(actor, AuditAction.CREATE, "Tag", tag.id, { after: tag });
     return tag;
@@ -35,7 +43,8 @@ export const tagsService = {
   async update(actor: Actor, id: number, input: TagInput) {
     const before = await tagsRepository.findOwned(actor.userId, id);
     if (!before) throw notFound("Tag");
-    const tag = await tagsRepository.update(id, input);
+    const { clientId: _ignored, ...updateData } = input;
+    const tag = await tagsRepository.update(id, updateData);
     await audit(actor, AuditAction.UPDATE, "Tag", id, { before, after: tag });
     return tag;
   },
@@ -44,6 +53,7 @@ export const tagsService = {
     const before = await tagsRepository.findOwned(actor.userId, id);
     if (!before) throw notFound("Tag");
     await tagsRepository.delete(id);
+    await recordTombstone(actor.userId, "tag", id);
     await audit(actor, AuditAction.DELETE, "Tag", id, { before });
   },
 };

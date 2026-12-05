@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { actorOf } from "../../lib/context.ts";
 import { idParam, zAmount, zColor, zDate, zIcon, zMoneyNonNegative, zOptionalId } from "../../lib/zod.ts";
+import { zClientId } from "../../lib/sync.ts";
 import { goalsService } from "./goals.service.ts";
 
 const goalInput = z.object({
@@ -12,6 +13,7 @@ const goalInput = z.object({
   targetDate: z.preprocess((v) => (v === "" ? null : v), zDate.nullish()),
   color: zColor,
   icon: zIcon,
+  clientId: zClientId,
 });
 const contributeInput = z.object({
   amount: z

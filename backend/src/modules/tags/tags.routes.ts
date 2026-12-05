@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { actorOf } from "../../lib/context.ts";
 import { idParam, zColor } from "../../lib/zod.ts";
+import { zClientId } from "../../lib/sync.ts";
 import { tagsService } from "./tags.service.ts";
 
 const tagInput = z.object({
@@ -10,6 +11,7 @@ const tagInput = z.object({
     .transform((s) => s.trim().replace(/^#+/, "").trim())
     .pipe(z.string().min(1, "Name is required").max(60)),
   color: zColor,
+  clientId: zClientId,
 });
 
 const controller = {

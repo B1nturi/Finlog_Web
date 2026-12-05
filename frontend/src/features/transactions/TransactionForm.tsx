@@ -20,6 +20,7 @@ export const DEBT: TxnKind[] = ["BORROW", "LEND", "REPAY", "COLLECT"];
 interface Values {
   kind: TxnKind;
   amount: string;
+  feeAmount: string;
   txnDate: string;
   accountId: string;
   toAccountId: string;
@@ -34,6 +35,7 @@ interface Values {
 const toValues = (t?: Transaction | null, defaults?: Partial<Values>): Values => ({
   kind: t?.kind ?? defaults?.kind ?? "EXPENSE",
   amount: t ? String(t.amount) : "",
+  feeAmount: t && t.feeAmount > 0 ? String(t.feeAmount) : "",
   txnDate: t ? dateOnly(t.txnDate) : today(),
   accountId: t ? String(t.accountId) : (defaults?.accountId ?? ""),
   toAccountId: t?.toAccountId ? String(t.toAccountId) : "",
@@ -106,6 +108,7 @@ export function TransactionForm({
     const payload = {
       kind: v.kind,
       amount: v.amount,
+      feeAmount: v.feeAmount || "0",
       txnDate: v.txnDate,
       accountId: Number(v.accountId) || undefined,
       toAccountId: v.kind === "TRANSFER" ? Number(v.toAccountId) || null : null,
@@ -185,6 +188,9 @@ export function TransactionForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Amount" error={err.amount?.message}>
             <Input inputMode="decimal" placeholder="0.00" autoFocus {...register("amount", { required: "Enter an amount" })} invalid={!!err.amount} />
+          </Field>
+          <Field label="Fee / Charge (optional)" error={err.feeAmount?.message} hint="e.g. bKash/Nagad cash-out or bank transfer fee">
+            <Input inputMode="decimal" placeholder="0" {...register("feeAmount")} invalid={!!err.feeAmount} />
           </Field>
           <Field label="Date" error={err.txnDate?.message}>
             <Input type="date" {...register("txnDate", { required: "Pick a date" })} invalid={!!err.txnDate} />

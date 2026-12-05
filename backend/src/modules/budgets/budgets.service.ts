@@ -5,6 +5,7 @@ import type { Actor } from "../../lib/context.ts";
 import { ZERO, dec, toNum, type Money } from "../../lib/money.ts";
 import { addMonths, formatMonth, monthRange, todayUtc } from "../../lib/dates.ts";
 import { AuditAction, CategoryKind, NotificationType, TxnKind } from "../../generated/prisma/enums.ts";
+import { recordTombstone } from "../../lib/sync.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { notificationsService } from "../notifications/notifications.service.ts";
 import { categoryPaths, subtreeIds } from "../categories/categories.service.ts";
@@ -15,6 +16,7 @@ export interface BudgetInput {
   alertThreshold: number;
   rollover: boolean;
   isActive: boolean;
+  clientId?: string;
 }
 
 /** Σ expenses per category for one month — single grouped query. */
@@ -78,6 +80,12 @@ export const budgetsService = {
   },
 
   async create(actor: Actor, input: BudgetInput) {
+    if (input.clientId) {
+      const existing = await prisma.budget.findUnique({
+        where: { userId_clientId: { userId: actor.userId, clientId: input.clientId } },
+      });
+      if (existing) return existing;
+    }
     await entitlements.assertCanCreate(actor.userId, "budgets");
     await validateCategory(actor.userId, input.categoryId);
     const budget = await prisma.budget.create({ data: { ...input, userId: actor.userId } });
@@ -89,7 +97,8 @@ export const budgetsService = {
     const before = await prisma.budget.findFirst({ where: { id, userId: actor.userId } });
     if (!before) throw notFound("Budget");
     if (input.categoryId !== before.categoryId) await validateCategory(actor.userId, input.categoryId);
-    const budget = await prisma.budget.update({ where: { id }, data: input });
+    const { clientId: _ignored, ...updateData } = input;
+    const budget = await prisma.budget.update({ where: { id }, data: updateData });
     await audit(actor, AuditAction.UPDATE, "Budget", id, { before, after: budget });
     return budget;
   },
@@ -98,6 +107,7 @@ export const budgetsService = {
     const before = await prisma.budget.findFirst({ where: { id, userId: actor.userId } });
     if (!before) throw notFound("Budget");
     await prisma.budget.delete({ where: { id } });
+    await recordTombstone(actor.userId, "budget", id);
     await audit(actor, AuditAction.DELETE, "Budget", id, { before });
   },
 

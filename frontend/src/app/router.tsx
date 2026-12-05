@@ -31,6 +31,7 @@ export const router = createBrowserRouter([
       { path: "recurring", lazy: page(() => import("@/features/recurring/RecurringPage")) },
       { path: "budgets", lazy: page(() => import("@/features/budgets/BudgetsPage")) },
       { path: "goals", lazy: page(() => import("@/features/goals/GoalsPage")) },
+      { path: "deposits", lazy: page(() => import("@/features/deposits/DepositsPage")) },
       { path: "accounts", lazy: page(() => import("@/features/accounts/AccountsPage")) },
       { path: "categories", lazy: page(() => import("@/features/categories/CategoriesPage")) },
       { path: "contacts", lazy: page(() => import("@/features/contacts/ContactsPage")) },

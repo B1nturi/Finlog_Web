@@ -6,6 +6,7 @@ export const publicUserSelect = {
   email: true,
   role: true,
   baseCurrency: true,
+  timezone: true,
   emailVerifiedAt: true,
   createdAt: true,
 } as const;

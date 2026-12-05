@@ -66,8 +66,15 @@ export function TransactionTable({
                   </span>
                 </td>
                 <td className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${style.text}`}>
-                  {style.sign === -1 ? "−" : style.sign === 1 ? "+" : ""}
-                  <Money value={t.amount} />
+                  <div>
+                    {style.sign === -1 ? "−" : style.sign === 1 ? "+" : ""}
+                    <Money value={t.amount} />
+                  </div>
+                  {t.feeAmount > 0 && (
+                    <div className="text-[11px] font-normal text-slate-500">
+                      + <Money value={t.feeAmount} /> fee
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1 opacity-60 group-hover:opacity-100">

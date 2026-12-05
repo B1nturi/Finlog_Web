@@ -14,9 +14,33 @@ export function parseDate(value: string): Date {
 export const formatDate = (d: Date) => d.toISOString().slice(0, 10);
 export const formatMonth = (d: Date) => d.toISOString().slice(0, 7);
 
+export const DEFAULT_TIMEZONE = "Asia/Dhaka";
+
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function todayInZone(timeZone: string = DEFAULT_TIMEZONE): Date {
+  const tz = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIMEZONE;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = Number(parts.find((p) => p.type === "year")?.value);
+  const m = Number(parts.find((p) => p.type === "month")?.value);
+  const d = Number(parts.find((p) => p.type === "day")?.value);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
 export function todayUtc(): Date {
-  const n = new Date();
-  return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()));
+  return todayInZone(DEFAULT_TIMEZONE);
 }
 
 export const startOfMonth = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));

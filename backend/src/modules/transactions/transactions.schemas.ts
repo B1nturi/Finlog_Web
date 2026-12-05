@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { TxnKind } from "../../generated/prisma/enums.ts";
 import { paginationSchema } from "../../lib/pagination.ts";
-import { zAmount, zDate, zOptionalId } from "../../lib/zod.ts";
+import { zClientId } from "../../lib/sync.ts";
+import { zAmount, zDate, zMoneyNonNegative, zOptionalId } from "../../lib/zod.ts";
 
 export const txnInputSchema = z.object({
   kind: z.enum(TxnKind),
   amount: zAmount,
+  feeAmount: z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), zMoneyNonNegative.optional()),
   txnDate: zDate,
   accountId: z.coerce.number().int().positive({ message: "Choose an account" }),
   toAccountId: zOptionalId.nullable(),
@@ -15,6 +17,7 @@ export const txnInputSchema = z.object({
   dueDate: z.preprocess((v) => (v === "" ? null : v), zDate.nullish()),
   loanId: zOptionalId.nullable(),
   tagIds: z.array(z.coerce.number().int().positive()).max(20).default([]),
+  clientId: zClientId,
 });
 export type TxnInput = z.infer<typeof txnInputSchema>;
 
