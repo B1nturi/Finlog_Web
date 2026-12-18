@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.ts";
+import { toNum } from "../../lib/money.ts";
 import { authService } from "../auth/auth.service.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 
@@ -21,7 +22,10 @@ export const syncService = {
       prisma.tag.findMany({ where: { userId, ...updatedFilter }, orderBy: { id: "asc" } }),
       prisma.transaction.findMany({
         where: { userId, ...updatedFilter },
-        include: { tags: { select: { tag: { select: { id: true, name: true, color: true } } } } },
+        include: {
+          tags: { select: { tag: { select: { id: true, name: true, color: true } } } },
+          settlementAllocations: { select: { loanId: true, amount: true } },
+        },
         orderBy: [{ txnDate: "desc" }, { id: "desc" }],
       }),
       prisma.budget.findMany({ where: { userId, ...updatedFilter }, orderBy: { id: "asc" } }),
@@ -46,9 +50,13 @@ export const syncService = {
         categories,
         contacts,
         tags,
-        transactions: transactions.map(({ tags: txTags, ...t }) => ({
+        transactions: transactions.map(({ tags: txTags, settlementAllocations, ...t }) => ({
           ...t,
           tags: txTags.map((x) => x.tag),
+          settlementAllocations: settlementAllocations.map((allocation) => ({
+            ...allocation,
+            amount: toNum(allocation.amount),
+          })),
         })),
         budgets,
         goals,

@@ -32,13 +32,22 @@ export async function loadRefs(userId: number): Promise<Refs> {
 export interface NormalizedTxn {
   data: Omit<Prisma.TransactionUncheckedCreateInput, "userId">;
   tagIds: number[];
+  loanAllocations: Array<{ loanId: number; amount: string }>;
 }
 
 interface Ctx {
   /** Prefix for field errors in bulk payloads, e.g. "transactions.2." */
   prefix?: string;
   /** When editing, the existing row (archived refs it already uses stay allowed). */
-  existing?: { id: number; accountId: number; toAccountId: number | null; categoryId: number | null; contactId: number | null; kind: TxnKind };
+  existing?: {
+    id: number;
+    accountId: number;
+    toAccountId: number | null;
+    categoryId: number | null;
+    contactId: number | null;
+    kind: TxnKind;
+    settlementAllocations?: Array<{ loanId: number; amount: Money }>;
+  };
   /** Tracks settlements accumulated earlier in the same bulk request. */
   loanSettled?: Map<number, Money>;
 }
@@ -99,7 +108,50 @@ export async function normalizeTxn(input: TxnInput, refs: Refs, ctx: Ctx = {}): 
 
   // Loan link: REPAY settles a BORROW, COLLECT settles a LEND, same contact, not over-paid
   let loanId: number | null = null;
-  if ((kind === TxnKind.REPAY || kind === TxnKind.COLLECT) && input.loanId) {
+  const inputAllocations = input.loanAllocations ?? ex?.settlementAllocations?.map((allocation) => ({
+    loanId: allocation.loanId,
+    amount: String(allocation.amount),
+  })) ?? [];
+  const isSettlement = kind === TxnKind.REPAY || kind === TxnKind.COLLECT;
+  const loanAllocations: Array<{ loanId: number; amount: string }> = [];
+  if (inputAllocations.length > 0) {
+    if (!isSettlement) throw invalid(`${p}loanAllocations`, "Only repayments and collections can be allocated to loans");
+    if (inputAllocations.length < 2) throw invalid(`${p}loanAllocations`, "Choose at least two loans to split a settlement");
+    if (input.loanId) throw invalid(`${p}loanAllocations`, "Choose either one loan or split this settlement across loans");
+    if (new Set(inputAllocations.map((a) => a.loanId)).size !== inputAllocations.length) {
+      throw invalid(`${p}loanAllocations`, "Choose each loan only once");
+    }
+
+    const total = inputAllocations.reduce((acc, a) => acc.add(dec(a.amount)), ZERO);
+    if (!total.eq(dec(input.amount))) throw invalid(`${p}loanAllocations`, "Loan allocations must add up to the repayment or collection amount");
+
+    const userId = refs.accounts.get(input.accountId)!.userId;
+    const needed = kind === TxnKind.REPAY ? TxnKind.BORROW : TxnKind.LEND;
+    const loans = await prisma.transaction.findMany({
+      where: { id: { in: inputAllocations.map((a) => a.loanId) }, userId },
+      select: { id: true, kind: true, contactId: true },
+    });
+    const loanMap = new Map(loans.map((loan) => [loan.id, loan]));
+
+    for (const [index, allocation] of inputAllocations.entries()) {
+      const loan = loanMap.get(allocation.loanId);
+      if (!loan) throw invalid(`${p}loanAllocations`, `Loan ${index + 1} was not found`);
+      if (loan.kind !== needed) {
+        throw invalid(`${p}loanAllocations`, `A ${kind.toLowerCase()} must settle a ${needed.toLowerCase()} record`);
+      }
+      if (loan.contactId !== contactId) {
+        throw invalid(`${p}loanAllocations`, "All selected loans must belong to this contact");
+      }
+      const batchSettled = ctx.loanSettled?.get(loan.id) ?? ZERO;
+      const rawOutstanding = (await debtsService.outstandingOf(loan.id, ex?.id)).sub(batchSettled);
+      const outstanding: Money = rawOutstanding.gt(ZERO) ? rawOutstanding : ZERO;
+      if (dec(allocation.amount).gt(outstanding)) {
+        throw invalid(`${p}loanAllocations`, `Only ${outstanding.toFixed(2)} is outstanding on loan ${index + 1}`);
+      }
+      ctx.loanSettled?.set(loan.id, batchSettled.add(dec(allocation.amount)));
+      loanAllocations.push({ loanId: loan.id, amount: allocation.amount });
+    }
+  } else if (isSettlement && input.loanId) {
     const loan = await prisma.transaction.findUnique({
       where: { id: input.loanId },
       select: { id: true, userId: true, kind: true, contactId: true },
@@ -138,5 +190,6 @@ export async function normalizeTxn(input: TxnInput, refs: Refs, ctx: Ctx = {}): 
       ...(ex ? {} : { clientId: input.clientId ?? null }),
     },
     tagIds,
+    loanAllocations,
   };
 }

@@ -45,13 +45,23 @@ export function TransactionTable({
                     {t.recurringRule && <Repeat className="size-3.5 shrink-0 text-slate-400" aria-label={`Recurring: ${t.recurringRule.name}`} />}
                     {t.attachmentCount > 0 && <Paperclip className="size-3.5 shrink-0 text-slate-400" aria-label="Has attachments" />}
                   </div>
-                  {(t.notes || t.tags.length > 0 || t.dueDate) && (
+                  {(t.notes || t.tags.length > 0 || t.dueDate || t.settlementAllocations.length > 0) && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                       {t.notes && <span className="truncate">{t.notes}</span>}
                       {t.tags.map((tag) => (
                         <span key={tag.id} className="text-brand-600">#{tag.name}</span>
                       ))}
                       {t.dueDate && <span className="text-amber-600">due {prettyDate(t.dueDate)}</span>}
+                      {t.settlementAllocations.length > 0 && (
+                        <span>
+                          Allocated: {t.settlementAllocations.map((allocation, index) => (
+                            <span key={allocation.loanId}>
+                              {index > 0 && " + "}
+                              <Money value={allocation.amount} /> to loan from {prettyDate(allocation.loan.txnDate)}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </div>
                   )}
                 </td>

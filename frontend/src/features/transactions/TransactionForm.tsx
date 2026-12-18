@@ -29,6 +29,8 @@ interface Values {
   notes: string;
   dueDate: string;
   loanId: string;
+  settlementMode: "single" | "split";
+  loanAllocations: Array<{ loanId: string; amount: string }>;
   tagIds: number[];
 }
 
@@ -44,8 +46,18 @@ const toValues = (t?: Transaction | null, defaults?: Partial<Values>): Values =>
   notes: t?.notes ?? "",
   dueDate: t?.dueDate ? dateOnly(t.dueDate) : "",
   loanId: t?.loanId ? String(t.loanId) : (defaults?.loanId ?? ""),
+  settlementMode: t?.settlementAllocations.length ? "split" : "single",
+  loanAllocations: t?.settlementAllocations.length
+    ? t.settlementAllocations.map((allocation) => ({ loanId: String(allocation.loanId), amount: String(allocation.amount) }))
+    : [{ loanId: "", amount: "" }, { loanId: "", amount: "" }],
   tagIds: t?.tags.map((x) => x.id) ?? [],
 });
+
+function amountUnits(value: string): bigint | null {
+  const match = /^(\d{1,15})(?:\.(\d{1,4}))?$/.exec(value.trim());
+  if (!match) return null;
+  return BigInt(match[1]) * 10_000n + BigInt((match[2] ?? "").padEnd(4, "0"));
+}
 
 export function TransactionForm({
   open,
@@ -73,6 +85,8 @@ export function TransactionForm({
   const { register, watch, setValue, handleSubmit, formState, reset, setError } = form;
   const kind = watch("kind");
   const contactId = watch("contactId");
+  const settlementMode = watch("settlementMode");
+  const loanAllocations = watch("loanAllocations");
   const tagIds = watch("tagIds");
 
   useEffect(() => {
@@ -92,10 +106,16 @@ export function TransactionForm({
   const loanKind = kind === "REPAY" ? "BORROW" : kind === "COLLECT" ? "LEND" : null;
   const loans = useQuery({
     queryKey: [...keys.loans, { contactId }],
-    queryFn: () => api.get<Loan[]>("/debts/loans", { contactId, open: true }),
+    queryFn: () => api.get<Loan[]>("/debts/loans", { contactId }),
     enabled: open && !!loanKind && !!contactId,
   });
-  const loanOptions = (loans.data ?? []).filter((l) => l.kind === loanKind || String(l.id) === watch("loanId"));
+  const currentLoanIds = new Set([
+    Number(watch("loanId")) || 0,
+    ...(transaction?.settlementAllocations.map((allocation) => allocation.loanId) ?? []),
+  ]);
+  const loanOptions = (loans.data ?? []).filter(
+    (l) => l.kind === loanKind && (!l.isSettled || currentLoanIds.has(l.id)),
+  );
 
   const categoryOptions = useMemo(() => {
     const want = kind === "INCOME" ? "INCOME" : kind === "EXPENSE" ? "EXPENSE" : null;
@@ -105,6 +125,22 @@ export function TransactionForm({
   const liveContacts = (contacts.data ?? []).filter((c) => !c.archivedAt || String(c.id) === contactId);
 
   const onSubmit = handleSubmit(async (v) => {
+    const allocations = v.settlementMode === "split" ? v.loanAllocations : [];
+    if (v.settlementMode === "split") {
+      const total = amountUnits(v.amount);
+      const allocated = allocations.map((allocation) => amountUnits(allocation.amount));
+      if (
+        allocations.length < 2 ||
+        allocations.some((allocation) => !allocation.loanId) ||
+        allocated.some((amount) => amount === null) ||
+        total === null ||
+        allocated.reduce<bigint>((sum, amount) => sum + (amount ?? 0n), 0n) !== total
+      ) {
+        setError("loanAllocations", { type: "validate", message: "Choose at least two loans and allocate amounts that add up to the payment total" });
+        return;
+      }
+    }
+
     const payload = {
       kind: v.kind,
       amount: v.amount,
@@ -116,7 +152,8 @@ export function TransactionForm({
       contactId: DEBT.includes(v.kind) ? Number(v.contactId) || null : null,
       notes: v.notes || null,
       dueDate: v.kind === "BORROW" || v.kind === "LEND" ? v.dueDate || null : null,
-      loanId: v.kind === "REPAY" || v.kind === "COLLECT" ? Number(v.loanId) || null : null,
+      loanId: v.kind === "REPAY" || v.kind === "COLLECT" ? (v.settlementMode === "single" ? Number(v.loanId) || null : null) : null,
+      loanAllocations: allocations.map((allocation) => ({ loanId: Number(allocation.loanId), amount: allocation.amount })),
       tagIds: v.tagIds,
     };
     try {
@@ -173,7 +210,13 @@ export function TransactionForm({
               key={k}
               type="button"
               disabled={!!transaction && (transaction.settlementCount > 0)}
-              onClick={() => setValue("kind", k)}
+              onClick={() => {
+                if (kind === k) return;
+                setValue("kind", k);
+                setValue("loanId", "");
+                setValue("settlementMode", "single");
+                setValue("loanAllocations", [{ loanId: "", amount: "" }, { loanId: "", amount: "" }]);
+              }}
               className={clsx(
                 "rounded-lg border px-3 py-2 text-left transition",
                 kind === k ? `border-transparent ring-2 ring-brand-500 ${KIND_STYLE[k].badge}` : "border-slate-200 hover:bg-slate-50",
@@ -198,7 +241,15 @@ export function TransactionForm({
 
           {DEBT.includes(kind) && (
             <Field label="Contact" error={err.contactId?.message} className="sm:col-span-2">
-              <Select {...register("contactId")} invalid={!!err.contactId}>
+              <Select
+                {...register("contactId", {
+                  onChange: () => {
+                    setValue("loanId", "");
+                    setValue("loanAllocations", [{ loanId: "", amount: "" }, { loanId: "", amount: "" }]);
+                  },
+                })}
+                invalid={!!err.contactId}
+              >
                 <option value="">Select who this is with…</option>
                 {liveContacts.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -245,16 +296,99 @@ export function TransactionForm({
           )}
 
           {loanKind && (
-            <Field label={`Settles which ${loanKind === "BORROW" ? "loan you took" : "loan you gave"}? (optional)`} error={err.loanId?.message}>
-              <Select {...register("loanId")} invalid={!!err.loanId} disabled={!contactId}>
-                <option value="">{contactId ? "Not linked to a specific loan" : "Choose a contact first"}</option>
-                {loanOptions.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {dateOnly(l.txnDate)} · {money(l.amount)} · {money(l.outstanding)} left{l.dueDate ? ` · due ${dateOnly(l.dueDate)}` : ""}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <div className="space-y-3 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">Link this payment to loan(s)</p>
+                <div className="flex gap-2">
+                  {(["single", "split"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        setValue("settlementMode", mode);
+                        setValue("loanId", "");
+                        if (mode === "split" && loanAllocations.length < 2) {
+                          setValue("loanAllocations", [{ loanId: "", amount: "" }, { loanId: "", amount: "" }]);
+                        }
+                      }}
+                      className={clsx(
+                        "rounded-md border px-3 py-1.5 text-xs font-medium",
+                        settlementMode === mode ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600 hover:bg-slate-50",
+                      )}
+                    >
+                      {mode === "single" ? "One loan" : "Split across loans"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {settlementMode === "single" ? (
+                <Field label={`Settles which ${loanKind === "BORROW" ? "loan you took" : "loan you gave"}? (optional)`} error={err.loanId?.message}>
+                  <Select {...register("loanId")} invalid={!!err.loanId} disabled={!contactId}>
+                    <option value="">{contactId ? "Not linked to a specific loan" : "Choose a contact first"}</option>
+                    {loanOptions.filter((l) => l.kind === loanKind).map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {dateOnly(l.txnDate)} · {money(l.amount)} · {money(l.outstanding)} left{l.dueDate ? ` · due ${dateOnly(l.dueDate)}` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-500">Enter how much of this payment settles each loan. The allocations must add up to the payment amount.</p>
+                  {loanAllocations.map((allocation, index) => {
+                    const selectedId = Number(allocation.loanId) || 0;
+                    return (
+                      <div key={index} className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
+                        <Field label={`Loan ${index + 1}`}>
+                          <Select
+                            {...register(`loanAllocations.${index}.loanId`)}
+                            disabled={!contactId}
+                          >
+                            <option value="">{contactId ? "Choose an open loan…" : "Choose a contact first"}</option>
+                            {loanOptions
+                              .filter((loan) => loan.kind === loanKind && (
+                                loan.id === selectedId || !loanAllocations.some((other, otherIndex) => otherIndex !== index && Number(other.loanId) === loan.id)
+                              ))
+                              .map((l) => (
+                                <option key={l.id} value={l.id}>
+                                  {dateOnly(l.txnDate)} · {money(l.amount)} · {money(l.outstanding)} left{l.dueDate ? ` · due ${dateOnly(l.dueDate)}` : ""}
+                                </option>
+                              ))}
+                          </Select>
+                        </Field>
+                        <Field label="Allocated amount">
+                          <Input
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            {...register(`loanAllocations.${index}.amount`)}
+                          />
+                        </Field>
+                        {loanAllocations.length > 2 && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="self-end"
+                            onClick={() => setValue("loanAllocations", loanAllocations.filter((_, row) => row !== index), { shouldDirty: true })}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={loanAllocations.length >= 20}
+                    onClick={() => setValue("loanAllocations", [...loanAllocations, { loanId: "", amount: "" }], { shouldDirty: true })}
+                  >
+                    Add another loan
+                  </Button>
+                  {err.loanAllocations?.message && <p className="text-xs text-rose-600">{err.loanAllocations.message}</p>}
+                </div>
+              )}
+            </div>
           )}
         </div>
 

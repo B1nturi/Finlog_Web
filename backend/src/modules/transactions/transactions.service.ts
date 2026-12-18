@@ -2,7 +2,7 @@ import { prisma } from "../../lib/prisma.ts";
 import { badRequest, notFound } from "../../lib/errors.ts";
 import { audit } from "../../lib/audit.ts";
 import type { Actor } from "../../lib/context.ts";
-import { ZERO, toNum, type Money } from "../../lib/money.ts";
+import { ZERO, dec, toNum, type Money } from "../../lib/money.ts";
 import { paged, skipTake } from "../../lib/pagination.ts";
 import { removeFile } from "../../lib/storage.ts";
 import { logger } from "../../lib/logger.ts";
@@ -12,6 +12,7 @@ import type { Prisma } from "../../generated/prisma/client.ts";
 import { entitlements } from "../billing/entitlements.service.ts";
 import { budgetsService } from "../budgets/budgets.service.ts";
 import { subtreeIds } from "../categories/categories.service.ts";
+import { debtsService } from "../debts/debts.service.ts";
 import { buildWhere, present, transactionsRepository as repo, txnInclude, type TxnWithRelations } from "./transactions.repository.ts";
 import { loadRefs, normalizeTxn, type NormalizedTxn } from "./transactions.rules.ts";
 import type { TxnFilter, TxnInput, TxnListQuery } from "./transactions.schemas.ts";
@@ -74,8 +75,8 @@ export const transactionsService = {
   async get(userId: number, id: number) {
     const t = await repo.detail(userId, id);
     if (!t) throw notFound("Transaction");
-    const { tags, _count, ...rest } = t;
-    return { ...rest, tags: tags.map((x) => x.tag), attachmentCount: _count.attachments, settlementCount: _count.settlements };
+    const { attachments, ...rest } = t;
+    return { ...present(rest), attachments };
   },
 
   /** Creates 1..50 transactions atomically. Idempotent on `clientId` for offline retries. */
@@ -113,7 +114,7 @@ export const transactionsService = {
       const created = await prisma.$transaction(async (tx) => {
         const out: Array<{ index: number; row: TxnWithRelations }> = [];
         for (const { index, n } of normalized) {
-          out.push({ index, row: await repo.create(tx, { ...n.data, userId: actor.userId }, n.tagIds) });
+          out.push({ index, row: await repo.create(tx, { ...n.data, userId: actor.userId }, n.tagIds, n.loanAllocations) });
         }
         return out;
       });
@@ -146,13 +147,13 @@ export const transactionsService = {
     }
     const refs = await loadRefs(actor.userId);
     const n = await normalizeTxn(input, refs, { existing: before });
-    if (before._count.settlements > 0) {
-      const settled = await prisma.transaction.aggregate({ where: { loanId: id }, _sum: { amount: true } });
-      if ((settled._sum.amount ?? ZERO).gt(n.data.amount as string)) {
-        throw badRequest(`Amount cannot be less than the ${toNum(settled._sum.amount).toFixed(2)} already settled`);
+    if (before._count.settlements + before._count.loanAllocations > 0) {
+      const settled = dec(String(before.amount)).sub(await debtsService.outstandingOf(id));
+      if (settled.gt(String(n.data.amount))) {
+        throw badRequest(`Amount cannot be less than the ${toNum(settled).toFixed(2)} already settled`);
       }
     }
-    const updated = await prisma.$transaction((tx) => repo.update(tx, id, n.data, n.tagIds));
+    const updated = await prisma.$transaction((tx) => repo.update(tx, id, n.data, n.tagIds, n.loanAllocations));
     await audit(actor, AuditAction.UPDATE, "Transaction", id, { before, after: updated });
     await budgetsService.checkAlerts(actor.userId, [updated]).catch((err) => logger.warn({ err }, "budget alert check failed"));
     return present(updated);
@@ -162,7 +163,7 @@ export const transactionsService = {
     const before = await repo.findOwned(actor.userId, id);
     if (!before) throw notFound("Transaction");
     const files = await repo.attachmentKeys(id);
-    // Linked repayments keep existing (loan_id → NULL via FK) and still count toward the contact balance.
+    // Linked repayments keep existing and still count toward the contact balance.
     await prisma.$transaction((tx) => repo.delete(tx, id));
     await recordTombstone(actor.userId, "transaction", id);
     await Promise.all(files.map((f) => removeFile(f.storageKey).catch(() => undefined)));

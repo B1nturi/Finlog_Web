@@ -16,6 +16,10 @@ export const txnInputSchema = z.object({
   notes: z.string().trim().max(2000).nullish(),
   dueDate: z.preprocess((v) => (v === "" ? null : v), zDate.nullish()),
   loanId: zOptionalId.nullable(),
+  loanAllocations: z.array(z.object({
+    loanId: z.coerce.number().int().positive(),
+    amount: zAmount,
+  })).max(20).optional(),
   tagIds: z.array(z.coerce.number().int().positive()).max(20).default([]),
   clientId: zClientId,
 });

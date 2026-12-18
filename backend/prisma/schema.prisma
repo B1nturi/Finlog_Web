@@ -315,6 +315,8 @@ model Transaction {
   contact       Contact?         @relation(fields: [contactId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   loan          Transaction?     @relation("LoanSettlements", fields: [loanId], references: [id], onDelete: SetNull)
   settlements   Transaction[]    @relation("LoanSettlements")
+  settlementAllocations LoanSettlementAllocation[] @relation("SettlementAllocations")
+  loanAllocations       LoanSettlementAllocation[] @relation("LoanAllocations")
   recurringRule RecurringRule?   @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
   tags          TransactionTag[]
   attachments   Attachment[]
@@ -332,6 +334,19 @@ model Transaction {
   @@index([userId, createdAt])
   @@index([userId, updatedAt])
   @@map("transactions")
+}
+
+model LoanSettlementAllocation {
+  settlementId Int     @map("settlement_id") @db.UnsignedInt
+  loanId       Int     @map("loan_id") @db.UnsignedInt
+  amount       Decimal @db.Decimal(19, 4)
+
+  settlement Transaction @relation("SettlementAllocations", fields: [settlementId], references: [id], onDelete: Cascade)
+  loan       Transaction @relation("LoanAllocations", fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@id([settlementId, loanId])
+  @@index([loanId, settlementId])
+  @@map("loan_settlement_allocations")
 }
 
 model TransactionTag {

@@ -73,8 +73,8 @@ export const debtsService = {
 
   /**
    * Individual BORROW/LEND records with how much has been settled against each
-   * (via REPAY/COLLECT.loanId). Unlinked repayments count toward the contact
-   * balance but not toward a specific loan.
+   * (via REPAY/COLLECT.loanId or a multi-loan allocation). Unlinked repayments
+   * count toward the contact balance but not toward a specific loan.
    */
   async loans(userId: number, opts: { contactId?: number; openOnly?: boolean } = {}) {
     const loans = await prisma.transaction.findMany({
@@ -83,12 +83,23 @@ export const debtsService = {
       orderBy: [{ dueDate: "asc" }, { txnDate: "asc" }],
     });
     if (loans.length === 0) return [];
-    const settled = await prisma.transaction.groupBy({
-      by: ["loanId"],
-      where: { userId, loanId: { in: loans.map((l) => l.id) } },
-      _sum: { amount: true },
-    });
+    const loanIds = loans.map((l) => l.id);
+    const [settled, allocated] = await Promise.all([
+      prisma.transaction.groupBy({
+        by: ["loanId"],
+        where: { userId, loanId: { in: loanIds } },
+        _sum: { amount: true },
+      }),
+      prisma.loanSettlementAllocation.groupBy({
+        by: ["loanId"],
+        where: { loanId: { in: loanIds } },
+        _sum: { amount: true },
+      }),
+    ]);
     const settledMap = new Map(settled.map((s) => [s.loanId!, s._sum.amount ?? ZERO]));
+    for (const allocation of allocated) {
+      settledMap.set(allocation.loanId, (settledMap.get(allocation.loanId) ?? ZERO).add(allocation._sum.amount ?? ZERO));
+    }
     const today = todayUtc();
     const result = loans.map((l) => {
       const s = settledMap.get(l.id) ?? ZERO;
@@ -109,11 +120,17 @@ export const debtsService = {
   async outstandingOf(loanId: number, excludeTxnId?: number): Promise<Money> {
     const loan = await prisma.transaction.findUnique({ where: { id: loanId }, select: { amount: true } });
     if (!loan) return ZERO;
-    const agg = await prisma.transaction.aggregate({
-      where: { loanId, ...(excludeTxnId ? { NOT: { id: excludeTxnId } } : {}) },
-      _sum: { amount: true },
-    });
-    return loan.amount.sub(agg._sum.amount ?? ZERO);
+    const [legacy, allocated] = await Promise.all([
+      prisma.transaction.aggregate({
+        where: { loanId, ...(excludeTxnId ? { NOT: { id: excludeTxnId } } : {}) },
+        _sum: { amount: true },
+      }),
+      prisma.loanSettlementAllocation.aggregate({
+        where: { loanId, ...(excludeTxnId ? { NOT: { settlementId: excludeTxnId } } : {}) },
+        _sum: { amount: true },
+      }),
+    ]);
+    return loan.amount.sub(legacy._sum.amount ?? ZERO).sub(allocated._sum.amount ?? ZERO);
   },
 
   /** Scheduler: "due in ≤ 3 days" and "overdue" reminders, each sent once per loan. */
@@ -126,12 +143,23 @@ export const debtsService = {
       take: 2000,
     });
     if (candidates.length === 0) return 0;
-    const settled = await prisma.transaction.groupBy({
-      by: ["loanId"],
-      where: { loanId: { in: candidates.map((c) => c.id) } },
-      _sum: { amount: true },
-    });
+    const loanIds = candidates.map((c) => c.id);
+    const [settled, allocated] = await Promise.all([
+      prisma.transaction.groupBy({
+        by: ["loanId"],
+        where: { loanId: { in: loanIds } },
+        _sum: { amount: true },
+      }),
+      prisma.loanSettlementAllocation.groupBy({
+        by: ["loanId"],
+        where: { loanId: { in: loanIds } },
+        _sum: { amount: true },
+      }),
+    ]);
     const settledMap = new Map(settled.map((s) => [s.loanId!, s._sum.amount ?? ZERO]));
+    for (const allocation of allocated) {
+      settledMap.set(allocation.loanId, (settledMap.get(allocation.loanId) ?? ZERO).add(allocation._sum.amount ?? ZERO));
+    }
     let sent = 0;
     for (const loan of candidates) {
       const outstanding = loan.amount.sub(settledMap.get(loan.id) ?? ZERO);

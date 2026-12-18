@@ -134,6 +134,11 @@ export interface Transaction {
   category: (Ref & { icon: string | null; color: string | null; parentId: number | null }) | null;
   contact: Ref | null;
   loan: { id: number; kind: TxnKind; amount: number; txnDate: string; dueDate: string | null } | null;
+  settlementAllocations: Array<{
+    loanId: number;
+    amount: number;
+    loan: { id: number; kind: TxnKind; amount: number; txnDate: string; dueDate: string | null };
+  }>;
   recurringRule: Ref | null;
   tags: Tag[];
   attachmentCount: number;
